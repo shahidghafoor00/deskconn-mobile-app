@@ -90,6 +90,13 @@ class DesktopConnectionManager {
   final Expando<String> _standaloneRealms = Expando();
   final Map<String, DesktopConnectionConfig> _savedConfigs = {};
   final Set<String> _activeReconnectingRealms = {};
+  final Map<String, int> _reconnectGeneration = {};
+
+  /// A reconnect after a network switch often completes in a few ms (the
+  /// session survives the handover), which is faster than a frame, so the UI
+  /// would never show "Connecting…". Hold the reconnecting state at least
+  /// this long so the switch is visible.
+  static const _minReconnectingVisible = Duration(milliseconds: 1000);
 
   final ValueNotifier<Set<String>> reconnectingRealms = ValueNotifier(const {});
 
@@ -401,6 +408,9 @@ class DesktopConnectionManager {
     _log('reconnecting realm=$realm after network change');
     _activeReconnectingRealms.add(realm);
     _recomputeReconnecting();
+    final generation = (_reconnectGeneration[realm] ?? 0) + 1;
+    _reconnectGeneration[realm] = generation;
+    final startedAt = DateTime.now();
 
     DesktopConnection? connection;
     try {
@@ -442,8 +452,14 @@ class DesktopConnectionManager {
         }
       }
     } finally {
-      _activeReconnectingRealms.remove(realm);
-      _recomputeReconnecting();
+      final remaining = _minReconnectingVisible - DateTime.now().difference(startedAt);
+      if (remaining > Duration.zero) await Future.delayed(remaining);
+      // A newer network change may have started another reconnect meanwhile;
+      // leave its reconnecting state alone.
+      if (_reconnectGeneration[realm] == generation) {
+        _activeReconnectingRealms.remove(realm);
+        _recomputeReconnecting();
+      }
     }
     return connection;
   }
@@ -560,5 +576,6 @@ class DesktopConnectionManager {
     _everConnectedRealms.clear();
     _savedConfigs.clear();
     _activeReconnectingRealms.clear();
+    _reconnectGeneration.clear();
   }
 }

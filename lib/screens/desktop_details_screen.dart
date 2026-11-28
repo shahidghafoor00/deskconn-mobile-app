@@ -1051,6 +1051,26 @@ class _DesktopDetailsScreenState extends State<DesktopDetailsScreen>
   Future<void> _probeDesktopConnection() async {
     final realm = _realm;
 
+    // Check the network first: right after the radio drops, a cached session
+    // can still report connected for a moment and would flip us back to p2p.
+    if (!ConnectivityService().hasConnection) {
+      if (mounted) {
+        setState(() => _connectionStatus = DesktopConnectionStatus.offline);
+      }
+      return;
+    }
+
+    // A network-switch reconnect is in flight: show checking and let
+    // _handleReconnecting settle the final status when it finishes, rather
+    // than trusting a cached session that may not have survived the switch.
+    if (realm != null && DesktopConnectionManager().reconnectingRealms.value.contains(realm)) {
+      _reconnecting = true;
+      if (mounted && _connectionStatus != DesktopConnectionStatus.checking) {
+        setState(() => _connectionStatus = DesktopConnectionStatus.checking);
+      }
+      return;
+    }
+
     final cached = realm == null ? null : DesktopConnectionManager().get(realm);
     if (cached != null && cached.isAgentOnline) {
       cached.onDisconnected = _handleConnectionDisconnected;
@@ -1059,13 +1079,6 @@ class _DesktopDetailsScreenState extends State<DesktopDetailsScreen>
       }
       unawaited(_refreshWallpaper(cached.session));
       unawaited(_refreshManifestApps(cached.session));
-      return;
-    }
-
-    if (!ConnectivityService().hasConnection) {
-      if (mounted) {
-        setState(() => _connectionStatus = DesktopConnectionStatus.offline);
-      }
       return;
     }
 
