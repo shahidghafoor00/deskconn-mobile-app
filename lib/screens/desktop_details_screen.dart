@@ -52,6 +52,7 @@ class DesktopPageHandle {
   VoidCallback? openRecents;
   VoidCallback? openMachines;
   VoidCallback? openSettings;
+  VoidCallback? retryConnection;
   final ValueNotifier<bool> appOpen = ValueNotifier(false);
   final ValueNotifier<DesktopConnectionStatus> status = ValueNotifier(DesktopConnectionStatus.checking);
 
@@ -196,6 +197,7 @@ class _MachinePagerState extends State<MachinePager> {
                       status: current.status.value,
                       name: _desktops[_page]['name']?.toString() ?? '',
                       onWallpaper: true,
+                      onRetry: current.retryConnection,
                     ),
                   ),
                 Positioned(
@@ -306,11 +308,18 @@ class _DesktopDetailsScreenState extends State<DesktopDetailsScreen>
     if (handle != null) {
       handle.openRecents = () => _openRecents(context);
       handle.openMachines = _openMachines;
+      handle.retryConnection = _retryConnectionManually;
       _windowManager.addListener(_syncHandle);
     }
   }
 
   bool _reconnecting = false;
+
+  /// Connect attempts this screen started itself. They also show up in
+  /// reconnectingRealms, but they set the final status themselves, so their
+  /// reconnecting on/off transitions must not trigger another probe (that
+  /// fed back into an endless connect loop while the desktop was offline).
+  int _ownAttempts = 0;
 
   void _handleReconnecting() {
     final realm = _realm;
@@ -318,6 +327,7 @@ class _DesktopDetailsScreenState extends State<DesktopDetailsScreen>
     final reconnecting = DesktopConnectionManager().reconnectingRealms.value.contains(realm);
     if (reconnecting == _reconnecting) return;
     _reconnecting = reconnecting;
+    if (_ownAttempts > 0) return;
     if (reconnecting) {
       if (_connectionStatus != DesktopConnectionStatus.checking) {
         setState(() => _connectionStatus = DesktopConnectionStatus.checking);
@@ -330,11 +340,9 @@ class _DesktopDetailsScreenState extends State<DesktopDetailsScreen>
         () => _connectionStatus = connection.isP2P ? DesktopConnectionStatus.p2p : DesktopConnectionStatus.routed,
       );
     } else {
-      if (!ConnectivityService().hasConnection) {
-        setState(() => _connectionStatus = DesktopConnectionStatus.offline);
-      } else {
-        unawaited(_probeDesktopConnection());
-      }
+      // The manager's reconnect already retried (with a routed fallback) and
+      // failed; settle on offline so the manual retry button is offered.
+      setState(() => _connectionStatus = DesktopConnectionStatus.offline);
     }
   }
 
@@ -916,6 +924,7 @@ class _DesktopDetailsScreenState extends State<DesktopDetailsScreen>
                           status: _connectionStatus,
                           name: widget.desktop['name']?.toString() ?? '',
                           onWallpaper: true,
+                          onRetry: _retryConnectionManually,
                         ),
                       ),
                     ],
@@ -1116,6 +1125,46 @@ class _DesktopDetailsScreenState extends State<DesktopDetailsScreen>
     unawaited(_retryInBackground(realm, authId, privateKey, webRtcEnabled));
   }
 
+  bool _manualRetryInFlight = false;
+
+  /// User-triggered retry from the offline chip: drop any cached session and
+  /// connect from scratch, trying direct first and then routed.
+  Future<void> _retryConnectionManually() async {
+    final realm = _realm;
+    if (realm == null || _manualRetryInFlight || !mounted) return;
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    if (!ConnectivityService().hasConnection) {
+      messenger?.showSnackBar(const SnackBar(content: Text('No internet connection')));
+      return;
+    }
+
+    _manualRetryInFlight = true;
+    setState(() => _connectionStatus = DesktopConnectionStatus.checking);
+    try {
+      final authId = await DeviceIdentity.desktopAuthId();
+      final privateKey = await DeviceIdentity.desktopPrivateKey();
+      DesktopConnectionStatus? status;
+      if (authId != null && privateKey != null) {
+        await DesktopConnectionManager().release(realm);
+        const webRtcEnabled = defaultWebRtcEnabled;
+        status = await _attemptConnection(realm, authId, privateKey, webRtcEnabled);
+        if (status == null && webRtcEnabled && mounted) {
+          status = await _attemptConnection(realm, authId, privateKey, false);
+        }
+      }
+      if (!mounted) return;
+      setState(() => _connectionStatus = status ?? DesktopConnectionStatus.offline);
+      if (status == null) return;
+      final session = DesktopConnectionManager().get(realm)?.session;
+      if (session != null) {
+        unawaited(_refreshWallpaper(session));
+        unawaited(_refreshManifestApps(session));
+      }
+    } finally {
+      _manualRetryInFlight = false;
+    }
+  }
+
   Future<void> _retryInBackground(String realm, String authId, String privateKey, bool webRtcEnabled) async {
     for (var i = 0; i < 2; i++) {
       await Future.delayed(Duration(milliseconds: 1000 * (i + 1)));
@@ -1141,6 +1190,20 @@ class _DesktopDetailsScreenState extends State<DesktopDetailsScreen>
   }
 
   Future<DesktopConnectionStatus?> _attemptConnection(
+    String realm,
+    String authId,
+    String privateKey,
+    bool webRtcEnabled,
+  ) async {
+    _ownAttempts++;
+    try {
+      return await _attemptConnectionInner(realm, authId, privateKey, webRtcEnabled);
+    } finally {
+      _ownAttempts--;
+    }
+  }
+
+  Future<DesktopConnectionStatus?> _attemptConnectionInner(
     String realm,
     String authId,
     String privateKey,
@@ -1706,7 +1769,12 @@ class _ConnectionStatusChip extends StatelessWidget {
   final String name;
   final bool onWallpaper;
 
-  const _ConnectionStatusChip({required this.status, required this.name, required this.onWallpaper});
+  /// Shown as a refresh button beside the chip, only when the desktop is
+  /// offline while the phone itself has a network (retrying without one
+  /// can't help, and reconnect happens automatically when it returns).
+  final VoidCallback? onRetry;
+
+  const _ConnectionStatusChip({required this.status, required this.name, required this.onWallpaper, this.onRetry});
 
   @override
   Widget build(BuildContext context) {
@@ -1724,43 +1792,82 @@ class _ConnectionStatusChip extends StatelessWidget {
       fontWeight: name.isEmpty ? FontWeight.w600 : FontWeight.w400,
     );
 
+    final retry = onRetry;
+    final showRetry = retry != null && status == DesktopConnectionStatus.offline && ConnectivityService().hasConnection;
+    final background = onWallpaper ? DeskconnOverlay.scrimMedium : colorScheme.surfaceContainerHighest;
+    final borderColor = onWallpaper ? DeskconnOverlay.outline : colorScheme.outlineVariant;
+
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Center(
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-          decoration: BoxDecoration(
-            color: onWallpaper ? DeskconnOverlay.scrimMedium : colorScheme.surfaceContainerHighest,
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: onWallpaper ? DeskconnOverlay.outline : colorScheme.outlineVariant),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (status == DesktopConnectionStatus.checking)
-                SizedBox(width: 12, height: 12, child: CircularProgressIndicator(strokeWidth: 2, color: textColor))
-              else
-                Container(
-                  width: 8,
-                  height: 8,
-                  decoration: BoxDecoration(color: dotColor, shape: BoxShape.circle),
-                ),
-              const SizedBox(width: 6),
-              Text.rich(
-                TextSpan(
-                  children: [
-                    if (name.isNotEmpty)
-                      TextSpan(
-                        text: name,
-                        style: DeskconnText.captionStrong.copyWith(color: textColor),
-                      ),
-                    TextSpan(text: name.isEmpty ? label : ' ($label)', style: statusStyle),
-                  ],
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _chip(textColor, dotColor, label, statusStyle, background, borderColor),
+            if (showRetry) ...[
+              const SizedBox(width: 8),
+              Tooltip(
+                message: 'Retry connection',
+                child: Material(
+                  color: background,
+                  shape: CircleBorder(side: BorderSide(color: borderColor)),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    onTap: retry,
+                    child: Padding(
+                      padding: const EdgeInsets.all(5),
+                      child: Icon(Icons.refresh, size: 18, color: textColor, semanticLabel: 'Retry connection'),
+                    ),
+                  ),
                 ),
               ),
             ],
-          ),
+          ],
         ),
+      ),
+    );
+  }
+
+  Widget _chip(
+    Color textColor,
+    Color dotColor,
+    String label,
+    TextStyle statusStyle,
+    Color background,
+    Color borderColor,
+  ) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: borderColor),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (status == DesktopConnectionStatus.checking)
+            SizedBox(width: 12, height: 12, child: CircularProgressIndicator(strokeWidth: 2, color: textColor))
+          else
+            Container(
+              width: 8,
+              height: 8,
+              decoration: BoxDecoration(color: dotColor, shape: BoxShape.circle),
+            ),
+          const SizedBox(width: 6),
+          Text.rich(
+            TextSpan(
+              children: [
+                if (name.isNotEmpty)
+                  TextSpan(
+                    text: name,
+                    style: DeskconnText.captionStrong.copyWith(color: textColor),
+                  ),
+                TextSpan(text: name.isEmpty ? label : ' ($label)', style: statusStyle),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
