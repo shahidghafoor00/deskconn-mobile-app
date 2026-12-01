@@ -79,7 +79,7 @@ class QUICConnectionManager {
           unawaited(newRoot.close());
           final current = _root;
           if (current != null && current.isConnected()) return current;
-          return _connectRoot(realm, config);
+          return await _connectRoot(realm, config);
         }
         _root = newRoot;
         newRoot.onDisconnect(() {
