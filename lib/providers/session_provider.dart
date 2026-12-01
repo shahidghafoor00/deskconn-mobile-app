@@ -428,7 +428,10 @@ class SessionProvider extends ChangeNotifier {
   }
 
   Future<void> loadDesktops() async {
-    if (session == null) return;
+    // Standalone mode has a fixed desktop list. Otherwise reconnect through
+    // _ensureSession even when a network switch left `session` null, so
+    // pull-to-refresh can recover instead of silently doing nothing.
+    if (standalone != null || (session == null && !loggedIn)) return;
 
     desktopsLoading = true;
     notifyListeners();
@@ -437,6 +440,7 @@ class SessionProvider extends ChangeNotifier {
       final s = await _ensureSession();
       final res = await s.call(DeskconnProcedures.desktopList).timeout(DeskconnConfig.callTimeout);
       desktops = res.args.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+      error = null;
     } catch (e) {
       error = "Failed to load desktops";
     } finally {

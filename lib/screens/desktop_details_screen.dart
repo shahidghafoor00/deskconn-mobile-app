@@ -336,6 +336,9 @@ class _DesktopDetailsScreenState extends State<DesktopDetailsScreen>
     }
     final connection = DesktopConnectionManager().get(realm);
     if (connection != null && connection.isAgentOnline) {
+      // The reconnect built a new connection; watch it so a later drop
+      // doesn't leave the status chip green.
+      connection.onDisconnected = _handleConnectionDisconnected;
       setState(
         () => _connectionStatus = connection.isP2P ? DesktopConnectionStatus.p2p : DesktopConnectionStatus.routed,
       );
@@ -408,14 +411,10 @@ class _DesktopDetailsScreenState extends State<DesktopDetailsScreen>
     if (mounted) unawaited(_probeDesktopConnection());
   }
 
+  /// Only fires on a switch to a network that is up; going offline is
+  /// handled by [_handleConnectivityChanged].
   void _handleNetworkChanged() {
     if (!mounted) return;
-    if (!ConnectivityService().hasConnection) {
-      if (_connectionStatus != DesktopConnectionStatus.offline) {
-        setState(() => _connectionStatus = DesktopConnectionStatus.offline);
-      }
-      return;
-    }
     setState(() => _connectionStatus = DesktopConnectionStatus.checking);
     unawaited(_probeDesktopConnection());
   }
@@ -1149,7 +1148,7 @@ class _DesktopDetailsScreenState extends State<DesktopDetailsScreen>
         const webRtcEnabled = defaultWebRtcEnabled;
         status = await _attemptConnection(realm, authId, privateKey, webRtcEnabled);
         if (status == null && webRtcEnabled && mounted) {
-          status = await _attemptConnection(realm, authId, privateKey, false);
+          status = await _attemptConnection(realm, authId, privateKey, false, remember: false);
         }
       }
       if (!mounted) return;
@@ -1193,11 +1192,12 @@ class _DesktopDetailsScreenState extends State<DesktopDetailsScreen>
     String realm,
     String authId,
     String privateKey,
-    bool webRtcEnabled,
-  ) async {
+    bool webRtcEnabled, {
+    bool remember = true,
+  }) async {
     _ownAttempts++;
     try {
-      return await _attemptConnectionInner(realm, authId, privateKey, webRtcEnabled);
+      return await _attemptConnectionInner(realm, authId, privateKey, webRtcEnabled, remember);
     } finally {
       _ownAttempts--;
     }
@@ -1208,6 +1208,7 @@ class _DesktopDetailsScreenState extends State<DesktopDetailsScreen>
     String authId,
     String privateKey,
     bool webRtcEnabled,
+    bool remember,
   ) async {
     try {
       final connection = await DesktopConnectionManager().acquire(
@@ -1215,6 +1216,7 @@ class _DesktopDetailsScreenState extends State<DesktopDetailsScreen>
         authId: authId,
         privateKey: privateKey,
         webRtcEnabled: webRtcEnabled,
+        remember: remember,
       );
       connection.onDisconnected = _handleConnectionDisconnected;
 

@@ -124,6 +124,7 @@ class _MachineGridState extends State<MachineGrid> {
     WallpaperChoice.choices.addListener(_onWallpaperChoice);
     ConnectivityService().addListener(_handleConnectivityChanged);
     DesktopConnectionManager().reconnectingRealms.addListener(_handleReconnectingChanged);
+    DesktopConnectionManager().agentStatusRevision.addListener(_handleReconnectingChanged);
     _networkSubscription = ConnectivityService().onNetworkChanged.listen((_) => _handleNetworkChanged());
   }
 
@@ -133,6 +134,7 @@ class _MachineGridState extends State<MachineGrid> {
     WallpaperChoice.choices.removeListener(_onWallpaperChoice);
     ConnectivityService().removeListener(_handleConnectivityChanged);
     DesktopConnectionManager().reconnectingRealms.removeListener(_handleReconnectingChanged);
+    DesktopConnectionManager().agentStatusRevision.removeListener(_handleReconnectingChanged);
     _networkSubscription?.cancel();
     super.dispose();
   }

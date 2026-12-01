@@ -168,14 +168,24 @@ class DesktopConnectionManager {
     return null;
   }
 
+  /// [remember] saves this config as the one to restore after a network
+  /// switch. Pass false for fallback attempts (e.g. a routed retry after
+  /// WebRTC failed) so they don't replace the caller's preferred transport.
   Future<DesktopConnection> acquire({
     required String realm,
     required String authId,
     required bool webRtcEnabled,
     required String privateKey,
+    bool remember = true,
   }) {
     _log('acquire realm=$realm webrtc=$webRtcEnabled');
-    return connect(realm: realm, authId: authId, webRtcEnabled: webRtcEnabled, privateKey: privateKey);
+    return connect(
+      realm: realm,
+      authId: authId,
+      webRtcEnabled: webRtcEnabled,
+      privateKey: privateKey,
+      remember: remember,
+    );
   }
 
   Future<DesktopConnection> connect({
@@ -183,13 +193,25 @@ class DesktopConnectionManager {
     required String authId,
     required bool webRtcEnabled,
     required String privateKey,
+    bool remember = true,
+  }) {
+    if (remember) {
+      _savedConfigs[realm] = DesktopConnectionConfig(
+        realm: realm,
+        authId: authId,
+        webRtcEnabled: webRtcEnabled,
+        privateKey: privateKey,
+      );
+    }
+    return _connectShared(realm: realm, authId: authId, webRtcEnabled: webRtcEnabled, privateKey: privateKey);
+  }
+
+  Future<DesktopConnection> _connectShared({
+    required String realm,
+    required String authId,
+    required bool webRtcEnabled,
+    required String privateKey,
   }) async {
-    _savedConfigs[realm] = DesktopConnectionConfig(
-      realm: realm,
-      authId: authId,
-      webRtcEnabled: webRtcEnabled,
-      privateKey: privateKey,
-    );
     final pendingKey = 'session:$realm';
     final pending = _pendingConnections[pendingKey];
     if (pending != null) {
@@ -227,7 +249,7 @@ class DesktopConnectionManager {
         }
       } catch (_) {}
       _log('dropping disconnected cached session realm=$realm');
-      await release(realm);
+      await _release(realm, forget: false);
     }
 
     DesktopConnection connection;
@@ -257,6 +279,7 @@ class DesktopConnectionManager {
     connection.session.onDisconnect(() {
       unawaited(_dropConnection(key, connection, reason: 'session disconnected'));
     });
+    unawaited(_verifyAgent(key, connection));
 
     return connection;
   }
@@ -358,6 +381,24 @@ class DesktopConnectionManager {
     }
   }
 
+  /// Bumped whenever a cached connection's [DesktopConnection.isAgentOnline]
+  /// changes, so status UIs refresh for connections other screens opened.
+  final ValueNotifier<int> agentStatusRevision = ValueNotifier(0);
+
+  void _setAgentOnline(DesktopConnection connection, bool online) {
+    if (connection.isAgentOnline == online) return;
+    connection.isAgentOnline = online;
+    agentStatusRevision.value++;
+  }
+
+  Future<void> _verifyAgent(String key, DesktopConnection connection) async {
+    if (connection.isAgentOnline) return;
+    try {
+      await checkAgentOnline(connection.session, const Duration(seconds: 5));
+      if (_connections[key] == connection) _setAgentOnline(connection, true);
+    } catch (_) {}
+  }
+
   Future<void> verifyConnections() => _runHeartbeat(strict: true);
 
   Future<void> _handleNetworkChanged() async {
@@ -412,44 +453,54 @@ class DesktopConnectionManager {
     _reconnectGeneration[realm] = generation;
     final startedAt = DateTime.now();
 
+    // Released while the reconnect was running: the user no longer uses it.
+    bool stillWanted() => _savedConfigs[realm] != null && _reconnectGeneration[realm] == generation;
+
+    Future<DesktopConnection?> tryConnect(bool webRtcEnabled) async {
+      DesktopConnection? candidate;
+      try {
+        candidate = await _connectShared(
+          realm: realm,
+          authId: config.authId,
+          webRtcEnabled: webRtcEnabled,
+          privateKey: config.privateKey,
+        );
+        await checkAgentOnline(candidate.session, const Duration(seconds: 5));
+        _setAgentOnline(candidate, true);
+        return candidate;
+      } catch (e) {
+        _log('reconnect attempt failed realm=$realm webrtc=$webRtcEnabled: $e');
+        // The session came up but the agent didn't answer: drop it so the
+        // next attempt negotiates a fresh one instead of reusing it.
+        if (candidate != null && _connections['session:$realm'] == candidate) {
+          await _release(realm, forget: false);
+        }
+        return null;
+      }
+    }
+
     DesktopConnection? connection;
     try {
       for (var attempt = 0; attempt < 3; attempt++) {
-        if (!ConnectivityService().hasConnection) break;
+        if (!ConnectivityService().hasConnection || !stillWanted()) break;
         if (attempt > 0) {
           await Future.delayed(Duration(milliseconds: 500 * (1 << (attempt - 1))));
+          if (!stillWanted()) break;
         }
-        try {
-          connection = await acquire(
-            realm: config.realm,
-            authId: config.authId,
-            webRtcEnabled: config.webRtcEnabled,
-            privateKey: config.privateKey,
-          );
-          await checkAgentOnline(connection.session, const Duration(seconds: 5));
-          connection.isAgentOnline = true;
+        connection = await tryConnect(config.webRtcEnabled);
+        if (connection == null && attempt == 0 && config.webRtcEnabled && !kForceWebRtcOnly && stillWanted()) {
+          connection = await tryConnect(false);
+          if (connection != null) _log('reconnect fallback to routed success realm=$realm');
+        }
+        if (connection != null) {
           _log('reconnect success realm=$realm p2p=${connection.isP2P}');
           break;
-        } catch (e) {
-          _log('reconnect attempt $attempt failed for realm=$realm: $e');
-          connection = null;
-          if (attempt == 0 && config.webRtcEnabled && !kForceWebRtcOnly) {
-            try {
-              connection = await acquire(
-                realm: config.realm,
-                authId: config.authId,
-                webRtcEnabled: false,
-                privateKey: config.privateKey,
-              );
-              await checkAgentOnline(connection.session, const Duration(seconds: 5));
-              connection.isAgentOnline = true;
-              _log('reconnect fallback to routed success realm=$realm');
-              break;
-            } catch (_) {
-              connection = null;
-            }
-          }
         }
+      }
+      if (connection != null && _savedConfigs[realm] == null) {
+        _log('reconnect finished after release realm=$realm; closing');
+        await _release(realm, forget: false);
+        connection = null;
       }
     } finally {
       final remaining = _minReconnectingVisible - DateTime.now().difference(startedAt);
@@ -464,43 +515,48 @@ class DesktopConnectionManager {
     return connection;
   }
 
-  bool _heartbeatRunning = false;
-  bool _strictHeartbeatPending = false;
+  Future<void>? _heartbeatRun;
+  Future<void>? _strictHeartbeatFollowUp;
   final Expando<int> _heartbeatMisses = Expando();
 
-  Future<void> _runHeartbeat({bool strict = false}) async {
-    if (_heartbeatRunning) {
-      if (strict) _strictHeartbeatPending = true;
-      return;
+  /// Joins a running pass. A strict request made while a lenient pass is
+  /// running waits for it and then runs its own strict pass, so callers
+  /// (e.g. a network switch) only continue once sessions are verified.
+  Future<void> _runHeartbeat({bool strict = false}) {
+    final running = _heartbeatRun;
+    if (running != null) {
+      if (!strict) return running;
+      return _strictHeartbeatFollowUp ??= running.then((_) {
+        _strictHeartbeatFollowUp = null;
+        return _runHeartbeat(strict: true);
+      });
     }
-    _heartbeatRunning = true;
-    try {
-      final entries = _connections.entries.toList(growable: false);
-      for (final entry in entries) {
-        final key = entry.key;
-        final connection = entry.value;
+    final run = _heartbeatPass(strict).whenComplete(() => _heartbeatRun = null);
+    _heartbeatRun = run;
+    return run;
+  }
+
+  Future<void> _heartbeatPass(bool strict) async {
+    final entries = _connections.entries.toList(growable: false);
+    for (final entry in entries) {
+      final key = entry.key;
+      final connection = entry.value;
+      if (_connections[key] != connection) continue;
+      try {
+        await connection.session.call(DeskconnProcedures.deskconndPing).timeout(_heartbeatTimeout);
+        _heartbeatMisses[connection] = null;
+        if (_connections[key] == connection) _setAgentOnline(connection, true);
+      } on ApplicationError {
+        _heartbeatMisses[connection] = null;
+      } catch (e) {
         if (_connections[key] != connection) continue;
-        try {
-          await connection.session.call(DeskconnProcedures.deskconndPing).timeout(_heartbeatTimeout);
-          _heartbeatMisses[connection] = null;
-        } on ApplicationError {
-          _heartbeatMisses[connection] = null;
-        } catch (e) {
-          if (_connections[key] != connection) continue;
-          final misses = (_heartbeatMisses[connection] ?? 0) + 1;
-          _heartbeatMisses[connection] = misses;
-          final connected = connection.session.isConnected();
-          _log('heartbeat failed key=$key strict=$strict connected=$connected misses=$misses error=$e');
-          if (shouldDropAfterHeartbeatFailure(strict: strict, connected: connected, misses: misses)) {
-            await _dropConnection(key, connection, reason: strict ? 'network changed' : 'heartbeat failed');
-          }
+        final misses = (_heartbeatMisses[connection] ?? 0) + 1;
+        _heartbeatMisses[connection] = misses;
+        final connected = connection.session.isConnected();
+        _log('heartbeat failed key=$key strict=$strict connected=$connected misses=$misses error=$e');
+        if (shouldDropAfterHeartbeatFailure(strict: strict, connected: connected, misses: misses)) {
+          await _dropConnection(key, connection, reason: strict ? 'network changed' : 'heartbeat failed');
         }
-      }
-    } finally {
-      _heartbeatRunning = false;
-      if (_strictHeartbeatPending) {
-        _strictHeartbeatPending = false;
-        unawaited(_runHeartbeat(strict: true));
       }
     }
   }
@@ -510,18 +566,27 @@ class DesktopConnectionManager {
     _connections.remove(key);
     final realm = key.startsWith('session:') ? key.substring('session:'.length) : key;
     _log('$reason realm=$realm p2p=${connection.isP2P} active=${_connections.length}');
-    connection.isAgentOnline = false;
+    _setAgentOnline(connection, false);
     final disposeFuture = connection.dispose();
     if (connection.isP2P) _markWebRtcDisposed(realm, disposeFuture);
     unawaited(disposeFuture);
     connection.onDisconnected?.call();
   }
 
-  Future<void> release(String realm) async {
+  /// Closes the realm's session and forgets it, so later network switches
+  /// don't reconnect a desktop the user has left, released or removed.
+  Future<void> release(String realm) => _release(realm, forget: true);
+
+  Future<void> _release(String realm, {required bool forget}) async {
     final key = 'session:$realm';
+    if (forget) {
+      _savedConfigs.remove(realm);
+      _everConnectedRealms.remove(key);
+    }
     final connection = _connections.remove(key);
     if (connection != null) {
       _log('release realm=$realm p2p=${connection.isP2P} remaining=${_connections.length}');
+      _setAgentOnline(connection, false);
       final disposeFuture = connection.dispose();
       if (connection.isP2P) _markWebRtcDisposed(realm, disposeFuture);
       unawaited(disposeFuture);

@@ -32,6 +32,11 @@ class QUICConnectionManager {
       try {
         return await _openRealmSession(root, realm, config);
       } catch (e) {
+        // A realm-level failure (auth rejected, open timed out) leaves the
+        // shared root healthy: surface it instead of dropping the account
+        // session and every other realm. Only a dead transport warrants a
+        // new root.
+        if (root.isConnected()) rethrow;
         if (_root == root) {
           _root = null;
           unawaited(root.close());
@@ -56,7 +61,10 @@ class QUICConnectionManager {
   // racing separate connectQUIC() calls, whose last-writer-wins assignment
   // to _root would silently orphan whichever session lost the race.
   Future<QUICSession> _connectRoot(String realm, QUICDialerConfig config) {
-    return _connecting ??= () async {
+    final existing = _connecting;
+    if (existing != null) return existing;
+    late final Future<QUICSession> attempt;
+    attempt = () async {
       try {
         final newRoot = await _withRetry(
           () => connectQUIC(DeskconnConfig.quicAddr, realm, config).timeout(
@@ -64,6 +72,15 @@ class QUICConnectionManager {
             onTimeout: () => throw TimeoutException('QUIC root connect did not complete', const Duration(seconds: 15)),
           ),
         );
+        // A network change abandoned this attempt while it was dialling:
+        // don't let the stale root replace whatever a newer attempt produces.
+        // Hand the caller a root dialled on the current network instead.
+        if (!identical(_connecting, attempt)) {
+          unawaited(newRoot.close());
+          final current = _root;
+          if (current != null && current.isConnected()) return current;
+          return _connectRoot(realm, config);
+        }
         _root = newRoot;
         newRoot.onDisconnect(() {
           if (_root == newRoot) {
@@ -73,12 +90,14 @@ class QUICConnectionManager {
         ConnectivityService().reportBackendReachable();
         return newRoot;
       } catch (e) {
-        ConnectivityService().reportBackendUnreachable();
+        if (identical(_connecting, attempt)) ConnectivityService().reportBackendUnreachable();
         rethrow;
       } finally {
-        _connecting = null;
+        if (identical(_connecting, attempt)) _connecting = null;
       }
     }();
+    _connecting = attempt;
+    return attempt;
   }
 
   // The router only relays a raw stream to the realm its own connection
