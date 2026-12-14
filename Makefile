@@ -12,10 +12,10 @@ test:
 	flutter test
 
 check-format:
-	dart format --output=none --set-exit-if-changed --line-length 120 .
+	dart format --output=none --set-exit-if-changed --line-length 120 lib test
 
 format:
-	dart format --line-length 120 .
+	dart format --line-length 120 lib test
 
 # XConn Core's Dart build hook downloads and bundles the native library.
 build-apk:
