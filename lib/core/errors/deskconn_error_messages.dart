@@ -21,6 +21,9 @@ class DeskconnErrorMessages {
   static const resetCodeSendFailed = 'Could not send a reset code.';
   static const passwordChangeFailed = 'Could not change your password.';
   static const passwordChanged = 'Password changed successfully';
+  static const profileUpdateFailed = 'Could not update your account information.';
+  static const profileUpdated = 'Account information updated';
+  static const accountDeleteFailed = 'Could not delete your account. You are still signed in.';
   static const pendingVerificationMissing = 'No pending verification';
   static const pendingPasswordResetMissing = 'No pending password reset';
   static const emptyVerificationResponse = 'Empty verification response';

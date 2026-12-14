@@ -1,15 +1,21 @@
 import 'package:deskconn_mobile_app/core/constants.dart';
 import 'package:deskconn_mobile_app/core/errors/deskconn_error_mapper.dart';
+import 'package:deskconn_mobile_app/core/errors/deskconn_error_messages.dart';
+import 'package:deskconn_mobile_app/core/wamp/ui.dart';
+import 'package:deskconn_mobile_app/providers/session_provider.dart';
+import 'package:deskconn_mobile_app/screens/account_information_screen.dart';
+import 'package:deskconn_mobile_app/screens/change_password_screen.dart';
+import 'package:deskconn_mobile_app/screens/sign_in_screen.dart';
+import 'package:deskconn_mobile_app/theme/colors.dart';
 import 'package:deskconn_mobile_app/theme/spacing.dart';
+import 'package:deskconn_mobile_app/theme/type_scale.dart';
 import 'package:deskconn_mobile_app/widgets/app_card.dart';
-import 'package:deskconn_mobile_app/widgets/app_error_view.dart';
-import 'package:deskconn_mobile_app/widgets/app_loading.dart';
 import 'package:deskconn_mobile_app/widgets/app_shell.dart';
+import 'package:deskconn_mobile_app/widgets/app_snack_bar.dart';
+import 'package:deskconn_mobile_app/widgets/profile_header.dart';
 import 'package:deskconn_mobile_app/widgets/section_header.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:deskconn_mobile_app/providers/session_provider.dart';
-import 'package:deskconn_mobile_app/screens/sign_in_screen.dart';
 
 class AccountScreen extends StatefulWidget {
   const AccountScreen({super.key});
@@ -19,135 +25,52 @@ class AccountScreen extends StatefulWidget {
 }
 
 class _AccountScreenState extends State<AccountScreen> {
-  final nameCtrl = TextEditingController();
-  final passCtrl = TextEditingController();
-
-  bool savingProfile = false;
-  bool savingPassword = false;
-  String? error;
-  bool _obscurePassword = true;
-
-  @override
-  void dispose() {
-    nameCtrl.dispose();
-    passCtrl.dispose();
-    super.dispose();
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final session = context.read<SessionProvider>();
-    final account = session.account;
-    if (account != null && nameCtrl.text.isEmpty) {
-      nameCtrl.text = account['name'] ?? '';
-    }
-  }
-
-  bool get _canUpdateProfile {
-    final session = context.read<SessionProvider>();
-    final account = session.account;
-    if (account == null) return false;
-    return nameCtrl.text.trim() != (account['name'] ?? '');
-  }
-
-  bool get _canChangePassword {
-    return passCtrl.text.isNotEmpty;
-  }
-
-  Future<void> _updateProfile() async {
-    FocusScope.of(context).unfocus();
-
-    if (!_canUpdateProfile) return;
-
-    final session = context.read<SessionProvider>();
-
-    setState(() {
-      savingProfile = true;
-    });
-
-    try {
-      final res = await session.session!
-          .call(DeskconnProcedures.accountUpdate, kwargs: {'name': nameCtrl.text.trim()})
-          .timeout(DeskconnConfig.callTimeout);
-
-      if (!mounted) return;
-
-      if (res.args.isNotEmpty) {
-        session.updateAccount(Map<String, dynamic>.from(res.args[0] as Map));
-      }
-    } catch (e) {
-      if (mounted) {
-        setState(() => error = DeskconnErrorMapper.messageFor(e, fallback: 'Could not update your profile.'));
-      }
-    }
-
-    if (mounted) {
-      setState(() {
-        savingProfile = false;
-      });
-    }
-  }
-
-  Future<void> _changePassword() async {
-    FocusScope.of(context).unfocus();
-
-    if (!_canChangePassword) return;
-
-    setState(() {
-      savingPassword = true;
-    });
-
-    try {
-      final session = context.read<SessionProvider>();
-      await session.session!
-          .call(DeskconnProcedures.accountUpdate, kwargs: {'password': passCtrl.text})
-          .timeout(DeskconnConfig.callTimeout);
-      passCtrl.clear();
-    } catch (e) {
-      if (mounted) {
-        setState(() => error = DeskconnErrorMapper.messageFor(e, fallback: 'Could not change your password.'));
-      }
-    }
-
-    if (mounted) {
-      setState(() {
-        savingPassword = false;
-      });
-    }
-  }
+  bool deleting = false;
 
   Future<void> _confirmDelete() async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) {
+        final scheme = Theme.of(context).colorScheme;
         return AlertDialog(
-          title: const Text('Delete account'),
-          content: const Text('This action cannot be undone.'),
+          icon: Icon(Icons.warning_amber_rounded, color: scheme.error),
+          title: const Text('Delete account?'),
+          content: const Text(
+            'Your account and access to all your desktops will be permanently removed. This cannot be undone.',
+          ),
           actions: [
             TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
-            TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('Delete')),
+            FilledButton(
+              style: FilledButton.styleFrom(backgroundColor: scheme.error, foregroundColor: scheme.onError),
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Delete account'),
+            ),
           ],
         );
       },
     );
 
-    if (confirmed == true && mounted) {
-      _delete();
-    }
+    if (confirmed == true && mounted) _delete();
   }
 
   Future<void> _delete() async {
     FocusScope.of(context).unfocus();
-
     final session = context.read<SessionProvider>();
+    setState(() => deleting = true);
 
     try {
-      await session.session!.call(DeskconnProcedures.accountDelete).timeout(DeskconnConfig.callTimeout);
-    } catch (_) {}
+      await session.cloudCall(DeskconnProcedures.accountDelete);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => deleting = false);
+      AppSnackBar.showError(
+        context,
+        DeskconnErrorMapper.messageFor(e, fallback: DeskconnErrorMessages.accountDeleteFailed),
+      );
+      return;
+    }
 
     await session.logout();
-
     if (!mounted) return;
 
     Navigator.of(context).pushAndRemoveUntil(MaterialPageRoute(builder: (_) => const SignInScreen()), (_) => false);
@@ -163,18 +86,24 @@ class _AccountScreenState extends State<AccountScreen> {
       return AppShell(
         title: 'Account',
         currentSection: AppShellSection.account,
-        body: ListView(
-          padding: const EdgeInsets.all(24),
+        body: _AccountList(
           children: [
-            const Text('Machine'),
-            const SizedBox(height: 4),
-            Text(standalone.address),
-            const SizedBox(height: 24),
-            const Text('Username'),
-            const SizedBox(height: 4),
-            Text(standalone.authId),
-            const SizedBox(height: 24),
-            const Text('Signed in to a standalone machine, without a Deskconn account.'),
+            ProfileHeader(name: standalone.authId, subtitle: standalone.address),
+            const SizedBox(height: DeskconnSpacing.lg),
+            AppCard(
+              child: Column(
+                children: [
+                  _InfoTile(label: 'Machine', value: standalone.address),
+                  const Divider(height: 1),
+                  _InfoTile(label: 'Username', value: standalone.authId),
+                ],
+              ),
+            ),
+            const SizedBox(height: DeskconnSpacing.sm),
+            Text(
+              'Signed in to a standalone machine, without a Deskconn account.',
+              style: DeskconnText.caption.copyWith(color: DeskconnPalette.of(context).subtle),
+            ),
           ],
         ),
       );
@@ -184,81 +113,95 @@ class _AccountScreenState extends State<AccountScreen> {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
 
+    final scheme = Theme.of(context).colorScheme;
+
     return AppShell(
       title: 'Account',
       currentSection: AppShellSection.account,
-      body: ListView(
-        padding: const EdgeInsets.all(DeskconnSpacing.lg),
+      body: _AccountList(
         children: [
-          if (error != null) AppErrorView(message: error!),
-          const SectionHeader(title: 'Profile'),
-          AppCard(
-            padding: const EdgeInsets.all(DeskconnSpacing.md),
+          const SectionHeader(title: 'ACCOUNT'),
+          _TileCard(
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text('Email', style: Theme.of(context).textTheme.bodySmall),
-                const SizedBox(height: 2),
-                Text(account['email'] ?? ''),
-                const SizedBox(height: DeskconnSpacing.md),
-                TextField(
-                  controller: nameCtrl,
-                  decoration: const InputDecoration(labelText: 'username'),
-                  onChanged: (_) => setState(() {}),
+                ListTile(
+                  leading: const Icon(Icons.badge_outlined),
+                  title: const Text('Account information'),
+                  subtitle: const Text('Your name and email'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () =>
+                      Navigator.push(context, MaterialPageRoute(builder: (_) => const AccountInformationScreen())),
                 ),
-                const SizedBox(height: DeskconnSpacing.md),
-                savingProfile
-                    ? const AppLoading(size: 22)
-                    : ElevatedButton(
-                        onPressed: _canUpdateProfile ? _updateProfile : null,
-                        child: const Text('Update profile'),
-                      ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.lock_outline),
+                  title: const Text('Password'),
+                  subtitle: const Text('Change the password you sign in with'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ChangePasswordScreen())),
+                ),
               ],
             ),
           ),
-          const SectionHeader(title: 'Security'),
-          AppCard(
-            padding: const EdgeInsets.all(DeskconnSpacing.md),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                TextField(
-                  controller: passCtrl,
-                  obscureText: _obscurePassword,
-                  decoration: InputDecoration(
-                    labelText: 'New password',
-                    suffixIcon: IconButton(
-                      tooltip: _obscurePassword ? 'Show password' : 'Hide password',
-                      icon: Icon(_obscurePassword ? Icons.visibility_off : Icons.visibility),
-                      onPressed: () {
-                        setState(() {
-                          _obscurePassword = !_obscurePassword;
-                        });
-                      },
-                    ),
-                  ),
-                  onChanged: (_) => setState(() {}),
-                ),
-                const SizedBox(height: DeskconnSpacing.md),
-                savingPassword
-                    ? const AppLoading(size: 22)
-                    : ElevatedButton(
-                        onPressed: _canChangePassword ? _changePassword : null,
-                        child: const Text('Change password'),
-                      ),
-              ],
+          const SizedBox(height: DeskconnSpacing.lg),
+          const SectionHeader(title: 'DANGER ZONE'),
+          _TileCard(
+            child: ListTile(
+              leading: Icon(Icons.delete_outline, color: scheme.error),
+              title: Text('Delete account', style: TextStyle(color: scheme.error)),
+              subtitle: const Text('Permanently remove your account and data'),
+              trailing: deleting
+                  ? const SizedBox(height: 18, width: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                  : null,
+              onTap: deleting ? null : _confirmDelete,
             ),
-          ),
-          const SizedBox(height: DeskconnSpacing.xl),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Theme.of(context).colorScheme.error,
-              foregroundColor: Theme.of(context).colorScheme.onError,
-            ),
-            onPressed: _confirmDelete,
-            child: const Text('Delete account'),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _AccountList extends StatelessWidget {
+  final List<Widget> children;
+
+  const _AccountList({required this.children});
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 640),
+        child: ListView(padding: const EdgeInsets.all(DeskconnSpacing.lg), children: children),
+      ),
+    );
+  }
+}
+
+class _InfoTile extends StatelessWidget {
+  final String label;
+  final String value;
+
+  const _InfoTile({required this.label, required this.value});
+
+  @override
+  Widget build(BuildContext context) {
+    return ListTile(title: Text(label), subtitle: SelectableText(value));
+  }
+}
+
+/// An [AppCard] whose list tiles show their ink inside its rounded corners.
+class _TileCard extends StatelessWidget {
+  final Widget child;
+
+  const _TileCard({required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    return AppCard(
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(DeskconnUI.cardRadius),
+        child: Material(type: MaterialType.transparency, child: child),
       ),
     );
   }
