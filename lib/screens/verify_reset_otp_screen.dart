@@ -96,6 +96,7 @@ class _VerifyResetOtpScreenState extends State<VerifyResetOtpScreen> {
               focusNode: otpFocus,
               enabled: !_resending,
               onChanged: (_) => setState(() {}),
+              onCompleted: (_) => _verify(),
             ),
             const SizedBox(height: 24),
             ElevatedButton(onPressed: _canVerify ? _verify : null, child: const Text('Verify')),
