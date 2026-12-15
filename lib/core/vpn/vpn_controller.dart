@@ -91,7 +91,7 @@ class VpnController extends ChangeNotifier {
     } on VpnRejectedException {
       await _fail(
         generation,
-        '${config.desktopName} isn\'t sharing its connection. Run "deskconn vpn start" on it, then try again.',
+        '${config.desktopName} isn\'t sharing its connection. Run "desk vpn serve" on it, then try again.',
       );
     } on PlatformException catch (e) {
       await _fail(generation, 'Could not start the VPN on this phone: ${e.message ?? e.code}');

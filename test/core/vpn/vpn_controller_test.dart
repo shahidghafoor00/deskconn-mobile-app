@@ -80,7 +80,7 @@ void main() {
 
     expect(vpn.status, VpnStatus.disconnected);
     expect(vpn.error, contains('razer isn\'t sharing its connection'));
-    expect(vpn.error, contains('deskconn vpn start'));
+    expect(vpn.error, contains('desk vpn serve'));
     expect(platform.calls, isNot(contains('start')));
     expect(link.releases, 1);
   });
