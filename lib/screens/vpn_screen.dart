@@ -99,7 +99,7 @@ class _VpnBody extends StatelessWidget {
         if (!connected) ...[
           const SizedBox(height: 24),
           Text(
-            '${config.desktopName} must be sharing its connection: run "deskconn vpn start" on it.',
+            '${config.desktopName} must be sharing its connection: run "desk vpn serve" on it.',
             textAlign: TextAlign.center,
             style: theme.textTheme.bodySmall,
           ),

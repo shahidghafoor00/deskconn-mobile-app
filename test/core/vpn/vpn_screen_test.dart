@@ -33,7 +33,7 @@ void main() {
 
     expect(find.text('Not connected'), findsOneWidget);
     expect(find.text('Connect'), findsOneWidget);
-    expect(find.textContaining('deskconn vpn start'), findsOneWidget);
+    expect(find.textContaining('desk vpn serve'), findsOneWidget);
   });
 
   testWidgets('connect shows the connected state and a disconnect button', (tester) async {
@@ -44,7 +44,7 @@ void main() {
 
     expect(find.text('Connected'), findsOneWidget);
     expect(find.textContaining('10.66.0.2'), findsOneWidget);
-    expect(find.textContaining('deskconn vpn start'), findsNothing);
+    expect(find.textContaining('desk vpn serve'), findsNothing);
     expect(find.text('Disconnect'), findsOneWidget);
 
     await tester.tap(find.text('Disconnect'));
