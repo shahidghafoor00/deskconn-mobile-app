@@ -25,7 +25,7 @@ class _SignInOtpScreenState extends State<SignInOtpScreen> {
 
   bool _resending = false;
 
-  bool get _canVerify => otpCtrl.text.length == 6;
+  bool get _canVerify => !_resending && otpCtrl.text.length == 6;
   bool get _canResend => !_resending && _resendCooldown.canResend;
 
   @override
@@ -47,11 +47,11 @@ class _SignInOtpScreenState extends State<SignInOtpScreen> {
   }
 
   Future<void> _verify() async {
-    if (!_canVerify) return;
+    final session = context.read<SessionProvider>();
+    if (!_canVerify || session.isLoading) return;
 
     FocusScope.of(context).unfocus();
 
-    final session = context.read<SessionProvider>();
     final result = await session.verifySignInOtp(email: widget.email, otp: otpCtrl.text);
 
     if (!mounted) return;
@@ -102,8 +102,9 @@ class _SignInOtpScreenState extends State<SignInOtpScreen> {
             OtpCodeField(
               controller: otpCtrl,
               focusNode: otpFocus,
-              enabled: !session.isLoading,
+              enabled: !session.isLoading && !_resending,
               onChanged: (_) => setState(() {}),
+              onCompleted: (_) => _verify(),
             ),
             const SizedBox(height: 24),
             if (session.isLoading)

@@ -158,6 +158,7 @@ class _VerifyOtpScreenState extends State<VerifyOtpScreen> {
               focusNode: otpFocus,
               enabled: !_loading && !_resending,
               onChanged: (_) => setState(() {}),
+              onCompleted: (_) => _verify(),
             ),
             const SizedBox(height: 24),
             if (_loading)

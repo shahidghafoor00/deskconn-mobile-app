@@ -13,6 +13,7 @@ class OtpCodeField extends StatefulWidget {
     this.length = 6,
     this.enabled = true,
     this.onChanged,
+    this.onCompleted,
   });
 
   final TextEditingController controller;
@@ -20,6 +21,9 @@ class OtpCodeField extends StatefulWidget {
   final int length;
   final bool enabled;
   final ValueChanged<String>? onChanged;
+
+  /// Called when the user's input fills every digit, so the screen can verify without a button press.
+  final ValueChanged<String>? onCompleted;
 
   @override
   State<OtpCodeField> createState() => _OtpCodeFieldState();
@@ -112,6 +116,7 @@ class _OtpCodeFieldState extends State<OtpCodeField> {
 
   void _publish() {
     final value = _digitControllers.map((controller) => controller.text).join();
+    final previousValue = widget.controller.text;
 
     _updating = true;
     widget.controller.value = TextEditingValue(
@@ -121,6 +126,10 @@ class _OtpCodeFieldState extends State<OtpCodeField> {
     _updating = false;
 
     widget.onChanged?.call(value);
+
+    if (value.length == widget.length && value != previousValue) {
+      widget.onCompleted?.call(value);
+    }
   }
 
   void _focusField(int index) {
@@ -146,12 +155,7 @@ class _OtpCodeFieldState extends State<OtpCodeField> {
         selection: const TextSelection.collapsed(offset: 1),
       );
       _publish();
-
-      if (index < widget.length - 1) {
-        _focusField(index + 1);
-      } else {
-        _focusNodes[index].unfocus();
-      }
+      _moveFocusAfterInput(index, index + 1);
       return;
     }
 
@@ -161,12 +165,7 @@ class _OtpCodeFieldState extends State<OtpCodeField> {
         selection: const TextSelection.collapsed(offset: 1),
       );
       _publish();
-
-      if (index < widget.length - 1) {
-        _focusField(index + 1);
-      } else {
-        _focusNodes[index].unfocus();
-      }
+      _moveFocusAfterInput(index, index + 1);
       return;
     }
 
@@ -181,12 +180,16 @@ class _OtpCodeFieldState extends State<OtpCodeField> {
     }
 
     _publish();
+    _moveFocusAfterInput(index, targetIndex);
+  }
 
-    final nextIndex = math.min(targetIndex, widget.length - 1);
-    if (targetIndex < widget.length) {
-      _focusField(nextIndex);
+  /// Moves to the next empty box, or lets go of the keyboard once the code is full, so a screen that
+  /// verifies on completion isn't handed focus back while it works.
+  void _moveFocusAfterInput(int index, int nextIndex) {
+    if (widget.controller.text.length == widget.length || nextIndex >= widget.length) {
+      _focusNodes[index].unfocus();
     } else {
-      _focusNodes[nextIndex].unfocus();
+      _focusField(nextIndex);
     }
   }
 
@@ -242,7 +245,7 @@ class _OtpCodeFieldState extends State<OtpCodeField> {
       items: const [PopupMenuItem(value: 'paste', child: Text('Paste code'))],
     );
 
-    if (selected == 'paste' && mounted) {
+    if (selected == 'paste' && mounted && widget.enabled) {
       _fillCode(code);
     }
   }
