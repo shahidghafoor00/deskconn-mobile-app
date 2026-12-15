@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 
 import 'package:deskconn_mobile_app/core/terminal/terminal_background_service.dart';
+import 'package:deskconn_mobile_app/core/vpn/vpn_platform.dart';
 import 'package:deskconn_mobile_app/screens/port_forward_screen.dart';
 import 'package:deskconn_mobile_app/screens/vpn_screen.dart';
 
@@ -13,7 +14,7 @@ class NetworkScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (!Platform.isAndroid) {
+    if (!Platform.isAndroid || !vpnEnabled) {
       return Scaffold(
         appBar: AppBar(title: const Text('Network')),
         body: PortForwardView(config: config),
