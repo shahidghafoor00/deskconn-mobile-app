@@ -27,13 +27,16 @@ class Validators {
     return null;
   }
 
-  static bool isPasswordValid(String v) {
-    return v.length >= 8 &&
-        RegExp(r'[A-Z]').hasMatch(v) &&
-        RegExp(r'[a-z]').hasMatch(v) &&
-        RegExp(r'[0-9]').hasMatch(v) &&
-        RegExp(r'[!@#$%^&*(),.?":{}|<>]').hasMatch(v);
-  }
+  /// Each rule a password must meet, labelled for a live checklist.
+  static final List<PasswordRule> passwordRules = [
+    PasswordRule('At least 8 characters', (v) => v.length >= 8),
+    PasswordRule('One uppercase letter', (v) => RegExp(r'[A-Z]').hasMatch(v)),
+    PasswordRule('One lowercase letter', (v) => RegExp(r'[a-z]').hasMatch(v)),
+    PasswordRule('One number', (v) => RegExp(r'[0-9]').hasMatch(v)),
+    PasswordRule('One special character', (v) => RegExp(r'[!@#$%^&*(),.?":{}|<>]').hasMatch(v)),
+  ];
+
+  static bool isPasswordValid(String v) => passwordRules.every((rule) => rule.test(v));
 
   static String? otp(String v) {
     if (v.trim().isEmpty) return 'OTP is required';
@@ -44,4 +47,11 @@ class Validators {
   static bool isOtpValid(String v) {
     return RegExp(r'^\d{6}$').hasMatch(v.trim());
   }
+}
+
+class PasswordRule {
+  final String label;
+  final bool Function(String) test;
+
+  const PasswordRule(this.label, this.test);
 }
