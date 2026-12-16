@@ -37,6 +37,16 @@ void main() {
     }
   });
 
+  test('VpnService is declared only while the VPN is on', () {
+    final vpnFlag = File('lib/core/vpn/vpn_platform.dart').readAsStringSync();
+    final vpnOn = vpnFlag.contains('const bool vpnEnabled = true;');
+    expect(vpnOn || vpnFlag.contains('const bool vpnEnabled = false;'), isTrue, reason: 'vpnEnabled flag not found');
+
+    for (final marker in ['android.net.VpnService', 'BIND_VPN_SERVICE', 'android:name=".DeskconnVpnService"']) {
+      expect(manifest.contains(marker), vpnOn, reason: '$marker must be declared exactly when vpnEnabled is true');
+    }
+  });
+
   test('the Dart service configuration matches the manifest type', () {
     expect(serviceConfig, contains('AndroidForegroundType.connectedDevice'));
   });

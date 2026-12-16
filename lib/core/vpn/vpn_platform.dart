@@ -2,6 +2,12 @@ import 'dart:async';
 
 import 'package:flutter/services.dart';
 
+/// Whether the app offers the VPN. Google Play blocks updates of an app that declares Android's
+/// VpnService without a complete VpnService declaration in the Play Console, so the VPN is off and
+/// DeskconnVpnService is left out of AndroidManifest.xml. To turn it back on, set this to true and
+/// declare the service in the manifest again.
+const bool vpnEnabled = false;
+
 abstract class VpnPlatform {
   Future<bool> prepare();
   Future<void> start({required String address, required int prefix, required int mtu});

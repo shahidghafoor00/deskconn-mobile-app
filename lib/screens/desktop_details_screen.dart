@@ -14,6 +14,7 @@ import 'package:deskconn_mobile_app/core/wamp/desktop_connection_manager.dart';
 import 'package:deskconn_mobile_app/core/wamp/last_used_realm_store.dart';
 import 'package:deskconn_mobile_app/core/wamp/machine_switcher.dart';
 import 'package:deskconn_mobile_app/core/wamp/session_encryption.dart';
+import 'package:deskconn_mobile_app/core/vpn/vpn_platform.dart';
 import 'package:deskconn_mobile_app/providers/session_provider.dart';
 import 'package:deskconn_mobile_app/core/window_manager/desktop_window.dart';
 import 'package:deskconn_mobile_app/screens/account_screen.dart';
@@ -1052,7 +1053,7 @@ class _DesktopDetailsScreenState extends State<DesktopDetailsScreen>
                           _openPortForward(context);
                           break;
                         case DesktopAppKind.vpn:
-                          _openVpn(context);
+                          if (vpnEnabled) _openVpn(context);
                           break;
                         case DesktopAppKind.network:
                           _openNetwork(context);
