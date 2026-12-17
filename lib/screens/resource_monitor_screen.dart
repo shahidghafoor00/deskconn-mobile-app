@@ -940,7 +940,7 @@ class _ErrorView extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.warning_amber_rounded, color: Colors.amber, size: 32),
+            const Icon(Icons.warning_amber_rounded, color: DeskconnMetrics.warn, size: 32),
             const SizedBox(height: 12),
             Text(message, textAlign: TextAlign.center),
           ],

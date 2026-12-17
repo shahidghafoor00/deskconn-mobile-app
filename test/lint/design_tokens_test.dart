@@ -2,14 +2,21 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
-const colorTargets = ['lib/screens', 'lib/widgets', 'lib/main.dart', 'lib/core/wamp/machine_switcher.dart'];
+// Everything outside lib/theme: colours are defined there and only read elsewhere.
+const colorTargets = ['lib/screens', 'lib/widgets', 'lib/main.dart', 'lib/core', 'lib/providers'];
 const fontSizeTargets = ['lib/widgets'];
 
-const colorAllowlist = {'lib/widgets/terminal_tile_icon.dart'};
-const fontSizeAllowlist = {'lib/widgets/ring_gauge.dart', 'lib/widgets/terminal_tile_icon.dart'};
+const colorAllowlist = {
+  // Wallpaper artwork, not UI colours.
+  'lib/core/wallpaper/wallpaper_gradients.dart',
+};
+const fontSizeAllowlist = {'lib/widgets/ring_gauge.dart'};
 
-final rawColor = RegExp(r'Color\(0x');
-final namedColor = RegExp(r'Colors\.(white|black)');
+final rawColor = RegExp(r'Color\(0x|Color\.from(ARGB|RGBO)\(');
+// Any Material named colour except transparent, which carries no colour.
+final namedColor = RegExp(r'\bColors\.(?!transparent\b)\w+');
+// The light-only brand constants the theme is built from.
+final brandConstant = RegExp(r'DeskconnColors\.');
 final rawFontSize = RegExp(r'fontSize:');
 
 Iterable<String> dartFiles(String target) {
@@ -37,7 +44,7 @@ void main() {
   test('UI layers use tokens instead of raw colours', () {
     final offenders = violations(
       colorTargets,
-      (line) => rawColor.hasMatch(line) || namedColor.hasMatch(line),
+      (line) => rawColor.hasMatch(line) || namedColor.hasMatch(line) || brandConstant.hasMatch(line),
       colorAllowlist,
     );
     expect(offenders, isEmpty, reason: offenders.join('\n'));

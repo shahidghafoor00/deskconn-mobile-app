@@ -1,3 +1,4 @@
+import 'package:deskconn_mobile_app/theme/terminal_colors.dart';
 import 'package:deskconn_mobile_app/theme/type_scale.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -32,7 +33,7 @@ class _ToolbarState extends State<Toolbar> {
   @override
   Widget build(BuildContext context) {
     return Container(
-      color: Colors.black,
+      color: DeskconnTerminal.background,
       child: Row(
         children: [
           Expanded(
@@ -93,11 +94,11 @@ class _KeyButtonState extends State<_KeyButton> {
   bool _pressed = false;
 
   Color get _bgColor {
-    if (widget.active) return _pressed ? const Color(0xFFCCCCCC) : Colors.white;
-    return _pressed ? const Color(0xFFBABABA) : Colors.black87;
+    if (widget.active) return _pressed ? DeskconnTerminal.keyActivePressed : DeskconnTerminal.keyActive;
+    return _pressed ? DeskconnTerminal.keyIdlePressed : DeskconnTerminal.keyIdle;
   }
 
-  Color get _textColor => widget.active ? Colors.black : Colors.white;
+  Color get _textColor => widget.active ? DeskconnTerminal.keyTextActive : DeskconnTerminal.keyTextIdle;
 
   @override
   Widget build(BuildContext context) {

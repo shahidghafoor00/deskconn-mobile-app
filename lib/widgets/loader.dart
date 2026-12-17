@@ -1,4 +1,4 @@
-import 'package:deskconn_mobile_app/theme/colors.dart';
+import 'package:deskconn_mobile_app/theme/overlay.dart';
 import 'package:deskconn_mobile_app/theme/motion.dart';
 import 'package:flutter/material.dart';
 import 'package:deskconn_mobile_app/widgets/logo.dart';
@@ -44,7 +44,7 @@ class _DeskconnLoaderState extends State<DeskconnLoader> with SingleTickerProvid
       child: AbsorbPointer(
         absorbing: true,
         child: Container(
-          color: DeskconnColors.overlay,
+          color: DeskconnOverlay.loaderScrim,
           child: Center(
             child: DeskconnMotion.reduce(context)
                 ? content

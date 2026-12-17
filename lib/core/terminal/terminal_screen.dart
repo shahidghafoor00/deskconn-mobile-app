@@ -7,6 +7,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:deskconn_mobile_app/theme/system_ui.dart';
+import 'package:deskconn_mobile_app/theme/terminal_colors.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:xterm/core.dart';
@@ -35,7 +36,7 @@ class TerminalScreen extends StatelessWidget {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: DeskconnSystemUi.darkScreen,
       child: Scaffold(
-        backgroundColor: Colors.black,
+        backgroundColor: DeskconnTerminal.background,
         body: TerminalTabsView(realm: realm, desktopName: desktopName, webRtcEnabled: webRtcEnabled),
       ),
     );
@@ -133,7 +134,7 @@ class _TerminalTabsViewState extends State<TerminalTabsView> {
       top: !widget.embedded,
       bottom: false,
       child: Container(
-        color: Colors.black,
+        color: DeskconnTerminal.background,
         child: Column(
           children: [
             _TerminalTabBar(
@@ -175,14 +176,6 @@ class _TerminalTabsViewState extends State<TerminalTabsView> {
   }
 }
 
-class _TabColors {
-  static const bar = Color(0xFF0F141C);
-  static const surface = Color(0xFF1A212C);
-  static const border = Color(0xFF2A3341);
-  static const text = Color(0xFFE5E7EB);
-  static const muted = Color(0xFF8B95A5);
-}
-
 class _TerminalTabBar extends StatelessWidget {
   final TerminalGroup group;
   final List<TerminalTab> tabs;
@@ -208,7 +201,7 @@ class _TerminalTabBar extends StatelessWidget {
     onBeforeSwitch();
     return showModalBottomSheet<void>(
       context: context,
-      backgroundColor: _TabColors.bar,
+      backgroundColor: DeskconnTerminal.bar,
       isScrollControlled: true,
       useSafeArea: true,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(18))),
@@ -241,8 +234,8 @@ class _TerminalTabBar extends StatelessWidget {
       height: 52,
       padding: const EdgeInsets.only(left: 4, right: 4),
       decoration: const BoxDecoration(
-        color: _TabColors.bar,
-        border: Border(bottom: BorderSide(color: _TabColors.border, width: 0.5)),
+        color: DeskconnTerminal.bar,
+        border: Border(bottom: BorderSide(color: DeskconnTerminal.border, width: 0.5)),
       ),
       child: Row(
         children: [
@@ -274,14 +267,18 @@ class _TerminalTabBar extends StatelessWidget {
                             activeTab.title,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(color: _TabColors.text, fontSize: 14, fontWeight: FontWeight.w600),
+                            style: const TextStyle(
+                              color: DeskconnTerminal.text,
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
                           const SizedBox(height: 1),
                           Text(
                             activeTab.controller.config.desktopName,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(color: _TabColors.muted, fontSize: 11.5),
+                            style: const TextStyle(color: DeskconnTerminal.muted, fontSize: 11.5),
                           ),
                         ],
                       ),
@@ -298,7 +295,7 @@ class _TerminalTabBar extends StatelessWidget {
             },
             tooltip: 'Close tab',
             visualDensity: VisualDensity.compact,
-            icon: const Icon(Icons.close_rounded, size: 18, color: _TabColors.muted),
+            icon: const Icon(Icons.close_rounded, size: 18, color: DeskconnTerminal.muted),
           ),
           addingTab
               ? const SizedBox(
@@ -312,7 +309,7 @@ class _TerminalTabBar extends StatelessWidget {
               : IconButton(
                   onPressed: onAdd,
                   tooltip: 'New tab',
-                  icon: const Icon(Icons.add_rounded, size: 24, color: _TabColors.text),
+                  icon: const Icon(Icons.add_rounded, size: 24, color: DeskconnTerminal.text),
                 ),
           const Spacer(),
           IconButton(
@@ -324,11 +321,16 @@ class _TerminalTabBar extends StatelessWidget {
               alignment: Alignment.center,
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(5),
-                border: Border.all(color: _TabColors.text, width: 1.6),
+                border: Border.all(color: DeskconnTerminal.text, width: 1.6),
               ),
               child: Text(
                 '${tabs.length}',
-                style: const TextStyle(color: _TabColors.text, fontSize: 11, fontWeight: FontWeight.w700, height: 1),
+                style: const TextStyle(
+                  color: DeskconnTerminal.text,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  height: 1,
+                ),
               ),
             ),
           ),
@@ -371,17 +373,17 @@ class _TabSwitcherSheet extends StatelessWidget {
           Container(
             width: 40,
             height: 4,
-            decoration: BoxDecoration(color: _TabColors.border, borderRadius: BorderRadius.circular(2)),
+            decoration: BoxDecoration(color: DeskconnTerminal.border, borderRadius: BorderRadius.circular(2)),
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 10, 8, 4),
             child: Row(
               children: [
-                const Icon(Icons.grid_view_rounded, size: 16, color: _TabColors.muted),
+                const Icon(Icons.grid_view_rounded, size: 16, color: DeskconnTerminal.muted),
                 const SizedBox(width: 8),
                 const Text(
                   'Tabs',
-                  style: TextStyle(color: _TabColors.text, fontSize: 16, fontWeight: FontWeight.w700),
+                  style: TextStyle(color: DeskconnTerminal.text, fontSize: 16, fontWeight: FontWeight.w700),
                 ),
                 const SizedBox(width: 8),
                 Container(
@@ -399,7 +401,7 @@ class _TabSwitcherSheet extends StatelessWidget {
                 IconButton(
                   onPressed: onAdd,
                   tooltip: 'New tab',
-                  icon: const Icon(Icons.add, color: _TabColors.text),
+                  icon: const Icon(Icons.add, color: DeskconnTerminal.text),
                 ),
               ],
             ),
@@ -428,9 +430,9 @@ class _TabSwitcherSheet extends StatelessWidget {
       onTap: () => onSelect(tab.id),
       child: Container(
         decoration: BoxDecoration(
-          color: _TabColors.surface,
+          color: DeskconnTerminal.surface,
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: active ? kTerminalAccent : _TabColors.border, width: active ? 1.5 : 1),
+          border: Border.all(color: active ? kTerminalAccent : DeskconnTerminal.border, width: active ? 1.5 : 1),
         ),
         clipBehavior: Clip.antiAlias,
         child: Column(
@@ -440,7 +442,7 @@ class _TabSwitcherSheet extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(10, 7, 10, 6),
               child: Row(
                 children: [
-                  Icon(Icons.terminal, size: 13, color: active ? kTerminalAccent : _TabColors.muted),
+                  Icon(Icons.terminal, size: 13, color: active ? kTerminalAccent : DeskconnTerminal.muted),
                   const SizedBox(width: 6),
                   Expanded(
                     child: Text(
@@ -448,7 +450,7 @@ class _TabSwitcherSheet extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        color: active ? _TabColors.text : _TabColors.muted,
+                        color: active ? DeskconnTerminal.text : DeskconnTerminal.muted,
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
                       ),
@@ -459,12 +461,17 @@ class _TabSwitcherSheet extends StatelessWidget {
             ),
             Expanded(
               child: Container(
-                color: Colors.black,
+                color: DeskconnTerminal.background,
                 padding: const EdgeInsets.all(8),
                 child: Text(
                   _previewOf(tab),
                   maxLines: _previewLines,
-                  style: const TextStyle(color: _TabColors.muted, fontSize: 8, fontFamily: 'monospace', height: 1.35),
+                  style: const TextStyle(
+                    color: DeskconnTerminal.muted,
+                    fontSize: 8,
+                    fontFamily: 'monospace',
+                    height: 1.35,
+                  ),
                 ),
               ),
             ),
@@ -488,12 +495,12 @@ class _TabSwitcherSheet extends StatelessWidget {
                 width: 30,
                 height: 30,
                 decoration: BoxDecoration(
-                  color: const Color(0xFF3A4352),
+                  color: DeskconnTerminal.closeBadge,
                   shape: BoxShape.circle,
-                  border: Border.all(color: _TabColors.bar, width: 2),
-                  boxShadow: const [BoxShadow(color: Colors.black54, blurRadius: 4, offset: Offset(0, 1))],
+                  border: Border.all(color: DeskconnTerminal.bar, width: 2),
+                  boxShadow: const [BoxShadow(color: DeskconnTerminal.shadow, blurRadius: 4, offset: Offset(0, 1))],
                 ),
-                child: const Icon(Icons.close_rounded, size: 18, color: _TabColors.text),
+                child: const Icon(Icons.close_rounded, size: 18, color: DeskconnTerminal.text),
               ),
             ),
           ),
@@ -634,8 +641,8 @@ class _TerminalPaneState extends State<TerminalPane> with WidgetsBindingObserver
 
   AppBar _launchAppBar() {
     return AppBar(
-      backgroundColor: Colors.black,
-      foregroundColor: Colors.white,
+      backgroundColor: DeskconnTerminal.background,
+      foregroundColor: DeskconnTerminal.foreground,
       systemOverlayStyle: DeskconnSystemUi.darkScreen,
       elevation: 0,
       title: Text(widget.controller.config.desktopName, style: const TextStyle(fontSize: 15)),
@@ -643,8 +650,8 @@ class _TerminalPaneState extends State<TerminalPane> with WidgetsBindingObserver
   }
 
   Widget _chrome({PreferredSizeWidget? appBar, required Widget body}) {
-    if (widget.embedded) return Container(color: Colors.black, child: body);
-    return Scaffold(backgroundColor: Colors.black, appBar: appBar, body: body);
+    if (widget.embedded) return Container(color: DeskconnTerminal.background, child: body);
+    return Scaffold(backgroundColor: DeskconnTerminal.background, appBar: appBar, body: body);
   }
 
   @override
@@ -658,21 +665,24 @@ class _TerminalPaneState extends State<TerminalPane> with WidgetsBindingObserver
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.error_outline, color: Colors.redAccent, size: 48),
+                const Icon(Icons.error_outline, color: DeskconnTerminal.error, size: 48),
                 const SizedBox(height: 16),
-                const Text('Could not open terminal', style: TextStyle(color: Colors.white, fontSize: 16)),
+                const Text(
+                  'Could not open terminal',
+                  style: TextStyle(color: DeskconnTerminal.foreground, fontSize: 16),
+                ),
                 const SizedBox(height: 8),
                 Text(
                   _startError.toString(),
-                  style: const TextStyle(color: Colors.white54, fontSize: 13),
+                  style: const TextStyle(color: DeskconnTerminal.foregroundMuted, fontSize: 13),
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 24),
                 OutlinedButton(
                   onPressed: _close,
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: Colors.white,
-                    side: const BorderSide(color: Colors.white38),
+                    foregroundColor: DeskconnTerminal.foreground,
+                    side: const BorderSide(color: DeskconnTerminal.outline),
                   ),
                   child: const Text('Go back'),
                 ),
@@ -690,13 +700,13 @@ class _TerminalPaneState extends State<TerminalPane> with WidgetsBindingObserver
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.terminal, color: Colors.white24, size: 48),
+              const Icon(Icons.terminal, color: DeskconnTerminal.placeholder, size: 48),
               const SizedBox(height: 20),
-              const CircularProgressIndicator(color: Colors.white70),
+              const CircularProgressIndicator(color: DeskconnTerminal.foregroundSoft),
               const SizedBox(height: 20),
               Text(
                 'Connecting to ${widget.controller.config.desktopName}…',
-                style: const TextStyle(color: Colors.white54, fontSize: 14),
+                style: const TextStyle(color: DeskconnTerminal.foregroundMuted, fontSize: 14),
               ),
             ],
           ),

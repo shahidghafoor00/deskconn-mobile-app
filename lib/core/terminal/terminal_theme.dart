@@ -1,12 +1,13 @@
-import 'package:flutter/widgets.dart';
+import 'package:deskconn_mobile_app/theme/terminal_colors.dart';
 import 'package:xterm/ui.dart';
 
-const int kTerminalAccentR = 0x42;
-const int kTerminalAccentG = 0x85;
-const int kTerminalAccentB = 0xF4;
+const kTerminalAccent = DeskconnTerminal.accent;
+const kTerminalSelection = DeskconnTerminal.selection;
 
-const kTerminalAccent = Color.fromARGB(0xFF, kTerminalAccentR, kTerminalAccentG, kTerminalAccentB);
-const kTerminalSelection = Color.fromARGB(0x66, kTerminalAccentR, kTerminalAccentG, kTerminalAccentB);
+int _channel(double value) => (value * 255).round();
+final int kTerminalAccentR = _channel(kTerminalAccent.r);
+final int kTerminalAccentG = _channel(kTerminalAccent.g);
+final int kTerminalAccentB = _channel(kTerminalAccent.b);
 
 final kTerminalTheme = _buildTerminalTheme();
 
