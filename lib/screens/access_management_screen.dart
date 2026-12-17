@@ -3,6 +3,8 @@ import 'package:deskconn_mobile_app/providers/session_provider.dart';
 import 'package:deskconn_mobile_app/widgets/app_empty_state.dart';
 import 'package:deskconn_mobile_app/widgets/app_error_view.dart';
 import 'package:deskconn_mobile_app/widgets/app_loading.dart';
+import 'package:deskconn_mobile_app/widgets/email_check.dart';
+import 'package:deskconn_mobile_app/widgets/validators.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -98,17 +100,28 @@ class _InviteDialog extends StatefulWidget {
 class _InviteDialogState extends State<_InviteDialog> {
   final _email = TextEditingController();
   String _role = 'member';
+  String? _emailError;
+
+  late final _emailCheck = EmailCheck(
+    _email,
+    showError: (error) {
+      if (mounted) setState(() => _emailError = error);
+    },
+    isActive: () => mounted && (ModalRoute.of(context)?.isCurrent ?? true),
+  );
+
+  bool get _canSend => Validators.email(_email.text) == null;
 
   @override
   void dispose() {
+    _emailCheck.dispose();
     _email.dispose();
     super.dispose();
   }
 
   void _submit() {
-    final email = _email.text.trim();
-    if (email.isEmpty) return;
-    Navigator.pop(context, (email, _role));
+    if (!_canSend) return;
+    Navigator.pop(context, (_email.text.trim(), _role));
   }
 
   @override
@@ -121,10 +134,15 @@ class _InviteDialogState extends State<_InviteDialog> {
         children: [
           TextField(
             controller: _email,
+            focusNode: _emailCheck.focusNode,
             autofocus: true,
             keyboardType: TextInputType.emailAddress,
             autocorrect: false,
-            decoration: const InputDecoration(labelText: 'Email'),
+            decoration: InputDecoration(labelText: 'Email', errorText: _emailError),
+            onChanged: (value) {
+              setState(() {});
+              _emailCheck.onChanged(value);
+            },
             onSubmitted: (_) => _submit(),
           ),
           const SizedBox(height: 16),
@@ -137,7 +155,7 @@ class _InviteDialogState extends State<_InviteDialog> {
       ),
       actions: [
         TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-        FilledButton(onPressed: _submit, child: const Text('Send invite')),
+        FilledButton(onPressed: _canSend ? _submit : null, child: const Text('Send invite')),
       ],
     );
   }
