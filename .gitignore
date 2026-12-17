@@ -50,3 +50,6 @@ app.*.map.json
 *.keystore
 *.b64
 key.properties
+
+# Diff images Flutter writes when a golden test fails
+**/failures/
