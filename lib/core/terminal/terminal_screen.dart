@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:deskconn_mobile_app/theme/system_ui.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:xterm/core.dart';
@@ -31,9 +32,12 @@ class TerminalScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Colors.black,
-      body: TerminalTabsView(realm: realm, desktopName: desktopName, webRtcEnabled: webRtcEnabled),
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: DeskconnSystemUi.darkScreen,
+      child: Scaffold(
+        backgroundColor: Colors.black,
+        body: TerminalTabsView(realm: realm, desktopName: desktopName, webRtcEnabled: webRtcEnabled),
+      ),
     );
   }
 }
@@ -632,6 +636,7 @@ class _TerminalPaneState extends State<TerminalPane> with WidgetsBindingObserver
     return AppBar(
       backgroundColor: Colors.black,
       foregroundColor: Colors.white,
+      systemOverlayStyle: DeskconnSystemUi.darkScreen,
       elevation: 0,
       title: Text(widget.controller.config.desktopName, style: const TextStyle(fontSize: 15)),
     );

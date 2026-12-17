@@ -7,14 +7,13 @@ class ThemeToggleButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = context.watch<ThemeProvider>();
+    // Go by the theme on screen, not the setting: under System Default the setting says neither.
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return IconButton(
-      icon: Icon(theme.mode == ThemeMode.dark ? Icons.light_mode : Icons.dark_mode),
-      tooltip: 'Toggle theme',
-      onPressed: () {
-        theme.setTheme(theme.mode == ThemeMode.dark ? ThemeMode.light : ThemeMode.dark);
-      },
+      icon: Icon(isDark ? Icons.light_mode : Icons.dark_mode),
+      tooltip: isDark ? 'Switch to light theme' : 'Switch to dark theme',
+      onPressed: () => context.read<ThemeProvider>().setTheme(isDark ? ThemeMode.light : ThemeMode.dark),
     );
   }
 }

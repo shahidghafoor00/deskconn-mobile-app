@@ -4,32 +4,19 @@ import 'package:shared_preferences/shared_preferences.dart';
 class ThemeProvider extends ChangeNotifier {
   static const _key = 'theme_mode';
 
-  ThemeMode _mode = ThemeMode.system;
-  bool _initialized = false;
+  /// Starts on [initialMode], which main() reads with [loadSavedMode] before the first frame, so the
+  /// app never draws in one theme and then switches to the saved one.
+  ThemeProvider({ThemeMode initialMode = ThemeMode.system}) : _mode = initialMode;
+
+  ThemeMode _mode;
 
   ThemeMode get mode => _mode;
-  bool get initialized => _initialized;
 
-  ThemeProvider() {
-    _init();
-  }
-
-  Future<void> _init() async {
+  /// The theme the user chose, or System Default when they never chose one.
+  static Future<ThemeMode> loadSavedMode() async {
     final prefs = await SharedPreferences.getInstance();
     final saved = prefs.getString(_key);
-
-    if (saved == null) {
-      final brightness = WidgetsBinding.instance.platformDispatcher.platformBrightness;
-
-      _mode = brightness == Brightness.dark ? ThemeMode.dark : ThemeMode.light;
-
-      await prefs.setString(_key, _mode.name);
-    } else {
-      _mode = ThemeMode.values.firstWhere((e) => e.name == saved, orElse: () => ThemeMode.light);
-    }
-
-    _initialized = true;
-    notifyListeners();
+    return ThemeMode.values.firstWhere((mode) => mode.name == saved, orElse: () => ThemeMode.system);
   }
 
   Future<void> setTheme(ThemeMode mode) async {
@@ -38,10 +25,5 @@ class ThemeProvider extends ChangeNotifier {
 
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_key, mode.name);
-  }
-
-  Future<void> toggleTheme() async {
-    final newMode = _mode == ThemeMode.dark ? ThemeMode.light : ThemeMode.dark;
-    await setTheme(newMode);
   }
 }
