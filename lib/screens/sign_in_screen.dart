@@ -11,6 +11,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:deskconn_mobile_app/widgets/email_check.dart';
 import 'package:deskconn_mobile_app/widgets/validators.dart';
 
 class SignInScreen extends StatefulWidget {
@@ -24,8 +25,19 @@ class _SignInScreenState extends State<SignInScreen> {
   final emailCtrl = TextEditingController();
   final passCtrl = TextEditingController();
   final passFocus = FocusNode();
+  late final _emailCheck = EmailCheck(
+    emailCtrl,
+    showError: (error) {
+      if (mounted) setState(() => emailError = error);
+    },
+    isActive: () => mounted && (ModalRoute.of(context)?.isCurrent ?? true),
+  );
   String? emailError;
   String? passwordError;
+
+  /// Enabled once the email is valid and a password is entered. A wrong email says why under the
+  /// field as soon as the user leaves it.
+  bool get _canSignIn => Validators.email(emailCtrl.text) == null && passCtrl.text.isNotEmpty;
   bool _obscurePassword = true;
 
   void _clearForm() {
@@ -58,6 +70,7 @@ class _SignInScreenState extends State<SignInScreen> {
     emailCtrl.dispose();
     passCtrl.dispose();
     passFocus.dispose();
+    _emailCheck.dispose();
     super.dispose();
   }
 
@@ -73,16 +86,14 @@ class _SignInScreenState extends State<SignInScreen> {
           children: [
             TextField(
               controller: emailCtrl,
+              focusNode: _emailCheck.focusNode,
               keyboardType: TextInputType.emailAddress,
               textInputAction: TextInputAction.next,
               onSubmitted: (_) => passFocus.requestFocus(),
-              onChanged: (v) {
-                if (emailError != null || passwordError != null) {
-                  setState(() {
-                    emailError = null;
-                    passwordError = null;
-                  });
-                }
+              // The email check owns the email error; the password field leaves it alone.
+              onChanged: (value) {
+                setState(() {});
+                _emailCheck.onChanged(value);
               },
               decoration: InputDecoration(labelText: 'Email', errorText: emailError),
             ),
@@ -95,14 +106,7 @@ class _SignInScreenState extends State<SignInScreen> {
               obscureText: _obscurePassword,
               textInputAction: TextInputAction.done,
               onSubmitted: (_) => FocusScope.of(context).unfocus(),
-              onChanged: (v) {
-                if (emailError != null || passwordError != null) {
-                  setState(() {
-                    emailError = null;
-                    passwordError = null;
-                  });
-                }
-              },
+              onChanged: (_) => setState(() => passwordError = null),
               decoration: InputDecoration(
                 labelText: 'Password',
                 errorText: passwordError,
@@ -127,29 +131,31 @@ class _SignInScreenState extends State<SignInScreen> {
               )
             else
               ElevatedButton(
-                onPressed: () async {
-                  FocusScope.of(context).unfocus();
+                onPressed: !_canSignIn
+                    ? null
+                    : () async {
+                        FocusScope.of(context).unfocus();
 
-                  setState(() {
-                    emailError = Validators.email(emailCtrl.text);
-                    passwordError = Validators.required(passCtrl.text, label: 'Password');
-                  });
+                        setState(() {
+                          emailError = Validators.email(emailCtrl.text);
+                          passwordError = Validators.required(passCtrl.text, label: 'Password');
+                        });
 
-                  if (emailError != null || passwordError != null) {
-                    return;
-                  }
+                        if (emailError != null || passwordError != null) {
+                          return;
+                        }
 
-                  final email = emailCtrl.text.trim();
-                  final result = await session.requestSignInOtp(email, passCtrl.text);
+                        final email = emailCtrl.text.trim();
+                        final result = await session.requestSignInOtp(email, passCtrl.text);
 
-                  if (!context.mounted) return;
+                        if (!context.mounted) return;
 
-                  if (result.isSuccess) {
-                    Navigator.push(context, MaterialPageRoute(builder: (_) => SignInOtpScreen(email: email)));
-                  } else {
-                    AppSnackBar.showError(context, result.error ?? DeskconnErrorMessages.signInFailed);
-                  }
-                },
+                        if (result.isSuccess) {
+                          Navigator.push(context, MaterialPageRoute(builder: (_) => SignInOtpScreen(email: email)));
+                        } else {
+                          AppSnackBar.showError(context, result.error ?? DeskconnErrorMessages.signInFailed);
+                        }
+                      },
                 child: const Text('Sign in'),
               ),
 

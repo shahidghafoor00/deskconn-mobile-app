@@ -8,6 +8,7 @@ import 'package:deskconn_mobile_app/widgets/password_requirement_item.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import 'package:deskconn_mobile_app/widgets/email_check.dart';
 import 'package:deskconn_mobile_app/widgets/validators.dart';
 
 class SignUpScreen extends StatefulWidget {
@@ -23,16 +24,25 @@ class _SignUpScreenState extends State<SignUpScreen> {
   final passCtrl = TextEditingController();
   final nameFocus = FocusNode();
   final passFocus = FocusNode();
+  late final _emailCheck = EmailCheck(
+    emailCtrl,
+    showError: (error) {
+      if (mounted) setState(() => emailError = error);
+    },
+    isActive: () => mounted && (ModalRoute.of(context)?.isCurrent ?? true),
+  );
 
   String? emailError;
   String? nameError;
   bool _obscurePassword = true;
 
   bool get _passwordMeetsRequirements => Validators.isPasswordValid(passCtrl.text);
+
+  /// Enabled once the email is valid, a username is entered and the password checklist below it is
+  /// met. A wrong email says why under the field as soon as the user leaves it; the username's
+  /// length is checked on tap.
   bool get _canCreateAccount =>
-      Validators.email(emailCtrl.text) == null &&
-      Validators.name(nameCtrl.text, label: 'Username') == null &&
-      _passwordMeetsRequirements;
+      Validators.email(emailCtrl.text) == null && nameCtrl.text.trim().isNotEmpty && _passwordMeetsRequirements;
 
   @override
   void dispose() {
@@ -41,6 +51,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
     passCtrl.dispose();
     nameFocus.dispose();
     passFocus.dispose();
+    _emailCheck.dispose();
     super.dispose();
   }
 
@@ -56,13 +67,13 @@ class _SignUpScreenState extends State<SignUpScreen> {
           children: [
             TextField(
               controller: emailCtrl,
+              focusNode: _emailCheck.focusNode,
               keyboardType: TextInputType.emailAddress,
               textInputAction: TextInputAction.next,
               onSubmitted: (_) => nameFocus.requestFocus(),
-              onChanged: (v) {
-                setState(() {
-                  emailError = null;
-                });
+              onChanged: (value) {
+                setState(() {});
+                _emailCheck.onChanged(value);
               },
               decoration: InputDecoration(labelText: 'Email', errorText: emailError),
             ),

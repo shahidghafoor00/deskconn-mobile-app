@@ -6,6 +6,7 @@ import 'package:deskconn_mobile_app/providers/auth_provider.dart';
 import 'package:deskconn_mobile_app/screens/verify_reset_otp_screen.dart';
 import 'package:deskconn_mobile_app/widgets/app_snack_bar.dart';
 import 'package:deskconn_mobile_app/widgets/auth_card_layout.dart';
+import 'package:deskconn_mobile_app/widgets/email_check.dart';
 import 'package:deskconn_mobile_app/widgets/validators.dart';
 
 class ForgotPasswordScreen extends StatefulWidget {
@@ -19,12 +20,20 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   final emailCtrl = TextEditingController();
 
   String? emailError;
+  late final _emailCheck = EmailCheck(
+    emailCtrl,
+    showError: (error) {
+      if (mounted) setState(() => emailError = error);
+    },
+    isActive: () => mounted && (ModalRoute.of(context)?.isCurrent ?? true),
+  );
 
   bool _loading = false;
 
   @override
   void dispose() {
     emailCtrl.dispose();
+    _emailCheck.dispose();
     super.dispose();
   }
 
@@ -44,15 +53,13 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
 
             TextField(
               controller: emailCtrl,
+              focusNode: _emailCheck.focusNode,
               keyboardType: TextInputType.emailAddress,
               textInputAction: TextInputAction.done,
               onSubmitted: (_) => FocusScope.of(context).unfocus(),
-              onChanged: (v) {
-                if (emailError != null) {
-                  setState(() {
-                    emailError = null;
-                  });
-                }
+              onChanged: (value) {
+                setState(() {});
+                _emailCheck.onChanged(value);
               },
               decoration: InputDecoration(labelText: 'Email', errorText: emailError),
             ),
@@ -60,7 +67,8 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
             const SizedBox(height: 16),
 
             ElevatedButton(
-              onPressed: _loading
+              // Enabled once the email is valid; a wrong one says why under the field on leaving it.
+              onPressed: _loading || Validators.email(emailCtrl.text) != null
                   ? null
                   : () async {
                       FocusScope.of(context).unfocus();

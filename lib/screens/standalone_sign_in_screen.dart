@@ -41,8 +41,11 @@ class _StandaloneSignInScreenState extends State<StandaloneSignInScreen> {
     super.dispose();
   }
 
+  /// Enabled once every field is filled; the URL and fingerprint formats are checked on tap.
+  bool get _canConnect => [urlCtrl, authIdCtrl, secretCtrl, fingerprintCtrl].every((c) => c.text.trim().isNotEmpty);
+
+  /// Also rebuilds on every keystroke, so the Connect button follows [_canConnect].
   void _clearErrors() {
-    if (urlError == null && authIdError == null && secretError == null && fingerprintError == null) return;
     setState(() {
       urlError = null;
       authIdError = null;
@@ -188,7 +191,7 @@ class _StandaloneSignInScreenState extends State<StandaloneSignInScreen> {
                 child: Center(child: SizedBox(height: 22, width: 22, child: CircularProgressIndicator(strokeWidth: 2))),
               )
             else
-              ElevatedButton(onPressed: () => _connect(session), child: const Text('Connect')),
+              ElevatedButton(onPressed: _canConnect ? () => _connect(session) : null, child: const Text('Connect')),
           ],
         ),
       ),
