@@ -4,16 +4,19 @@ import 'package:flutter/material.dart';
 
 import 'package:deskconn_mobile_app/core/file_explorer/models.dart';
 import 'package:deskconn_mobile_app/core/text_editor/editor_files.dart';
-import 'package:deskconn_mobile_app/theme/overlay.dart';
+import 'package:deskconn_mobile_app/theme/editor_colors.dart';
 import 'package:deskconn_mobile_app/theme/type_scale.dart';
 import 'package:deskconn_mobile_app/widgets/remote_path_picker.dart';
 
-Color? gitStatusColor(GitFileStatus? status) => switch (status) {
-  GitFileStatus.untracked || GitFileStatus.added => DeskconnGit.untracked,
-  GitFileStatus.modified => DeskconnGit.modified,
-  GitFileStatus.ignored => DeskconnGit.ignored,
-  null => null,
-};
+Color? gitStatusColor(BuildContext context, GitFileStatus? status) {
+  final ed = DeskconnEditorTheme.of(context);
+  return switch (status) {
+    GitFileStatus.untracked || GitFileStatus.added => ed.untracked,
+    GitFileStatus.modified => ed.modified,
+    GitFileStatus.ignored => ed.ignored,
+    null => null,
+  };
+}
 
 const _skippedDirs = {'node_modules', 'build', 'dist', 'target', 'vendor', 'venv', '__pycache__'};
 const _maxIndexedFiles = 5000;
@@ -242,7 +245,7 @@ class EditorFileTreeState extends State<EditorFileTree> {
         final path = matches[index];
         final relative = _relative(path);
         final slash = relative.lastIndexOf('/');
-        final color = gitStatusColor(_status[path]);
+        final color = gitStatusColor(context, _status[path]);
         return InkWell(
           onTap: () => widget.onOpenFile(path),
           child: Padding(
@@ -304,7 +307,7 @@ class EditorFileTreeState extends State<EditorFileTree> {
                       style: theme.textTheme.labelMedium?.copyWith(
                         letterSpacing: 0.8,
                         fontWeight: FontWeight.w700,
-                        color: gitStatusColor(_status[_dir]),
+                        color: gitStatusColor(context, _status[_dir]),
                       ),
                     ),
                     if (!_atRoot)
@@ -362,7 +365,7 @@ class EditorFileTreeState extends State<EditorFileTree> {
                   itemCount: rows.length,
                   itemBuilder: (context, index) {
                     final (path, entry) = rows[index];
-                    final color = gitStatusColor(_status[path]);
+                    final color = gitStatusColor(context, _status[path]);
                     final isActive = path == active;
                     final holdsActive = entry.isDir && active != null && _isInside(active, path);
                     return Material(
