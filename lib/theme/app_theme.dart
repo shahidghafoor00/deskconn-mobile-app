@@ -1,5 +1,6 @@
 import 'package:deskconn_mobile_app/theme/buttons.dart';
 import 'package:deskconn_mobile_app/theme/colors.dart';
+import 'package:deskconn_mobile_app/theme/editor_colors.dart';
 import 'package:deskconn_mobile_app/theme/inputs.dart';
 import 'package:deskconn_mobile_app/theme/page_transitions.dart';
 import 'package:flutter/material.dart';
@@ -58,7 +59,7 @@ class DeskconnTheme {
         ),
       ),
       drawerTheme: const DrawerThemeData(backgroundColor: DeskconnColors.surface),
-      extensions: const [DeskconnPalette.light],
+      extensions: const [DeskconnPalette.light, DeskconnEditorTheme.light],
     );
   }
 
@@ -112,7 +113,7 @@ class DeskconnTheme {
         ),
       ),
       drawerTheme: const DrawerThemeData(backgroundColor: DeskconnColors.darkBackground),
-      extensions: const [DeskconnPalette.dark],
+      extensions: const [DeskconnPalette.dark, DeskconnEditorTheme.dark],
     );
   }
 }

@@ -35,11 +35,3 @@ class DeskconnOverlay {
   static const wallpaperMid = Color(0xFF203A43);
   static const wallpaperEnd = Color(0xFF2C5364);
 }
-
-class DeskconnGit {
-  const DeskconnGit._();
-
-  static const untracked = Color(0xFFF87171);
-  static const modified = Color(0xFF7FB4E0);
-  static const ignored = Color(0xFFF59E0B);
-}

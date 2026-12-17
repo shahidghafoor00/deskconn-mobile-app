@@ -5,7 +5,6 @@ import 'package:flutter/services.dart';
 import 'package:re_editor/re_editor.dart';
 import 'package:re_highlight/languages/all.dart';
 import 'package:re_highlight/re_highlight.dart';
-import 'package:re_highlight/styles/monokai-sublime.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:deskconn_mobile_app/theme/system_ui.dart';
@@ -16,20 +15,10 @@ import 'package:deskconn_mobile_app/core/text_editor/editor_session_store.dart';
 import 'package:deskconn_mobile_app/core/text_editor/line_diff.dart';
 import 'package:deskconn_mobile_app/core/wamp/desktop_connection_manager.dart';
 import 'package:deskconn_mobile_app/theme/editor_colors.dart';
-import 'package:deskconn_mobile_app/theme/overlay.dart';
 import 'package:deskconn_mobile_app/widgets/editor_file_tree.dart';
 import 'package:deskconn_mobile_app/widgets/pinch_listener.dart';
 import 'package:deskconn_mobile_app/widgets/remote_path_picker.dart';
 
-const _bg = DeskconnEditor.background;
-const _bar = DeskconnEditor.bar;
-const _border = DeskconnEditor.border;
-const _text = DeskconnEditor.text;
-const _muted = DeskconnEditor.muted;
-const _accent = DeskconnEditor.accent;
-const _dirty = DeskconnEditor.dirty;
-const _added = DeskconnEditor.added;
-const _removed = DeskconnEditor.removed;
 const _maxHighlightSize = 256 * 1024;
 const _reviewContext = 3;
 const _closingPairs = {'(': ')', '[': ']', '{': '}', '"': '"', "'": "'"};
@@ -140,7 +129,7 @@ class _EditorDoc {
   bool review = false;
   bool reviewWholeFile = false;
   final Set<int> expandedFolds = {};
-  (String, String, _HighlightedLines?, _HighlightedLines?)? reviewHighlight;
+  (String, String, Map<String, TextStyle>, _HighlightedLines?, _HighlightedLines?)? reviewHighlight;
   Timer? refreshTimer;
 
   String get name => path?.split('/').last ?? 'Untitled';
@@ -177,6 +166,7 @@ class TextEditorScreen extends StatefulWidget {
 }
 
 class _TextEditorScreenState extends State<TextEditorScreen> with WidgetsBindingObserver {
+  DeskconnEditorTheme get ed => DeskconnEditorTheme.of(context);
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey();
   final GlobalKey<EditorFileTreeState> _treeKey = GlobalKey();
   bool _drawerOpen = false;
@@ -577,6 +567,7 @@ class _TextEditorScreenState extends State<TextEditorScreen> with WidgetsBinding
 
   @override
   Widget build(BuildContext context) {
+    final ed = DeskconnEditorTheme.of(context);
     final doc = _doc;
     return PopScope(
       canPop: !_drawerOpen && (widget.onRequestClose != null || !_anyDirty),
@@ -590,13 +581,10 @@ class _TextEditorScreenState extends State<TextEditorScreen> with WidgetsBinding
         if (widget.onRequestClose == null) _closeEditor();
       },
       child: Theme(
-        data: ThemeData.dark(useMaterial3: true).copyWith(
-          scaffoldBackgroundColor: _bg,
-          colorScheme: const ColorScheme.dark(primary: _accent, surface: _bar),
-        ),
+        data: ed.materialTheme(Theme.of(context)),
         child: Scaffold(
           key: _scaffoldKey,
-          backgroundColor: _bg,
+          backgroundColor: ed.background,
           drawer: _files == null ? null : _buildDrawer(),
           onDrawerChanged: (open) => setState(() => _drawerOpen = open),
           appBar: _buildAppBar(doc),
@@ -622,13 +610,13 @@ class _TextEditorScreenState extends State<TextEditorScreen> with WidgetsBinding
 
   PreferredSizeWidget _buildAppBar(_EditorDoc? doc) {
     return AppBar(
-      backgroundColor: _bar,
-      foregroundColor: _text,
-      systemOverlayStyle: DeskconnSystemUi.darkScreen,
+      backgroundColor: ed.bar,
+      foregroundColor: ed.text,
+      systemOverlayStyle: DeskconnSystemUi.overlayStyle(ed.brightness),
       elevation: 0,
       scrolledUnderElevation: 0,
       titleSpacing: 0,
-      shape: const Border(bottom: BorderSide(color: _border, width: 0.5)),
+      shape: Border(bottom: BorderSide(color: ed.border, width: 0.5)),
       leading: IconButton(
         tooltip: 'Explorer',
         icon: const Icon(Icons.menu),
@@ -654,7 +642,7 @@ class _TextEditorScreenState extends State<TextEditorScreen> with WidgetsBinding
                       Container(
                         width: 7,
                         height: 7,
-                        decoration: const BoxDecoration(color: _dirty, shape: BoxShape.circle),
+                        decoration: BoxDecoration(color: ed.dirty, shape: BoxShape.circle),
                       ),
                     ],
                   ],
@@ -663,7 +651,7 @@ class _TextEditorScreenState extends State<TextEditorScreen> with WidgetsBinding
                   doc.path == null ? 'Not saved yet' : _dirOf(doc.path!),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 11.5, color: _muted),
+                  style: TextStyle(fontSize: 11.5, color: ed.muted),
                 ),
               ],
             ),
@@ -740,7 +728,7 @@ class _TextEditorScreenState extends State<TextEditorScreen> with WidgetsBinding
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
-      backgroundColor: _bar,
+      backgroundColor: ed.bar,
       builder: (_) => _CommandPalette(commands: _commands(doc)),
     );
     if (command != null && mounted) command.run();
@@ -749,7 +737,7 @@ class _TextEditorScreenState extends State<TextEditorScreen> with WidgetsBinding
   Widget _buildDrawer() {
     final folder = _folder;
     return Drawer(
-      backgroundColor: _bar,
+      backgroundColor: ed.bar,
       child: SafeArea(
         child: folder == null
             ? Center(
@@ -758,9 +746,9 @@ class _TextEditorScreenState extends State<TextEditorScreen> with WidgetsBinding
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(Icons.folder_outlined, size: 40, color: _muted),
+                      Icon(Icons.folder_outlined, size: 40, color: ed.muted),
                       const SizedBox(height: 12),
-                      const Text('No folder open', style: TextStyle(color: _muted)),
+                      Text('No folder open', style: TextStyle(color: ed.muted)),
                       const SizedBox(height: 16),
                       FilledButton.tonalIcon(
                         onPressed: () {
@@ -791,9 +779,9 @@ class _TextEditorScreenState extends State<TextEditorScreen> with WidgetsBinding
   Widget _buildTabStrip() {
     return Container(
       height: 40,
-      decoration: const BoxDecoration(
-        color: _bar,
-        border: Border(bottom: BorderSide(color: _border, width: 0.5)),
+      decoration: BoxDecoration(
+        color: ed.bar,
+        border: Border(bottom: BorderSide(color: ed.border, width: 0.5)),
       ),
       child: ListView.builder(
         scrollDirection: Axis.horizontal,
@@ -805,10 +793,10 @@ class _TextEditorScreenState extends State<TextEditorScreen> with WidgetsBinding
           return Padding(
             padding: const EdgeInsets.only(right: 6),
             child: Material(
-              color: active ? _bg : Colors.transparent,
+              color: active ? ed.background : Colors.transparent,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(8),
-                side: BorderSide(color: active ? _border : Colors.transparent),
+                side: BorderSide(color: active ? ed.border : Colors.transparent),
               ),
               child: InkWell(
                 borderRadius: BorderRadius.circular(8),
@@ -821,7 +809,7 @@ class _TextEditorScreenState extends State<TextEditorScreen> with WidgetsBinding
                         doc.name,
                         style: TextStyle(
                           fontSize: 13,
-                          color: active ? _text : _muted,
+                          color: active ? ed.text : ed.muted,
                           fontWeight: active ? FontWeight.w600 : FontWeight.w400,
                         ),
                       ),
@@ -837,9 +825,9 @@ class _TextEditorScreenState extends State<TextEditorScreen> with WidgetsBinding
                               ? Container(
                                   width: 8,
                                   height: 8,
-                                  decoration: const BoxDecoration(color: _dirty, shape: BoxShape.circle),
+                                  decoration: BoxDecoration(color: ed.dirty, shape: BoxShape.circle),
                                 )
-                              : const Icon(Icons.close, color: _muted),
+                              : Icon(Icons.close, color: ed.muted),
                         ),
                       ),
                     ],
@@ -889,7 +877,7 @@ class _TextEditorScreenState extends State<TextEditorScreen> with WidgetsBinding
         children: [
           const LinearProgressIndicator(minHeight: 2),
           const SizedBox(height: 24),
-          Text('Loading ${doc.name}… ${_formatBytes(doc.loadedBytes)}', style: const TextStyle(color: _muted)),
+          Text('Loading ${doc.name}… ${_formatBytes(doc.loadedBytes)}', style: TextStyle(color: ed.muted)),
         ],
       );
     }
@@ -941,6 +929,7 @@ class _CommandPaletteState extends State<_CommandPalette> {
 
   @override
   Widget build(BuildContext context) {
+    final ed = DeskconnEditorTheme.of(context);
     final query = _query.text.trim().toLowerCase();
     final commands = query.isEmpty
         ? widget.commands
@@ -961,14 +950,14 @@ class _CommandPaletteState extends State<_CommandPalette> {
                 onSubmitted: (_) {
                   if (commands.isNotEmpty) Navigator.pop(context, commands.first);
                 },
-                style: const TextStyle(color: _text),
+                style: TextStyle(color: ed.text),
                 decoration: InputDecoration(
                   isDense: true,
                   hintText: 'Search commands',
-                  hintStyle: const TextStyle(color: _muted),
-                  prefixIcon: const Icon(Icons.search, size: 20, color: _muted),
+                  hintStyle: TextStyle(color: ed.muted),
+                  prefixIcon: Icon(Icons.search, size: 20, color: ed.muted),
                   filled: true,
-                  fillColor: _bg,
+                  fillColor: ed.background,
                   contentPadding: const EdgeInsets.symmetric(vertical: 10),
                   border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide.none),
                 ),
@@ -976,9 +965,9 @@ class _CommandPaletteState extends State<_CommandPalette> {
             ),
             Flexible(
               child: commands.isEmpty
-                  ? const Padding(
+                  ? Padding(
                       padding: EdgeInsets.all(24),
-                      child: Text('No matching commands', style: TextStyle(color: _muted)),
+                      child: Text('No matching commands', style: TextStyle(color: ed.muted)),
                     )
                   : ListView.builder(
                       shrinkWrap: true,
@@ -988,8 +977,8 @@ class _CommandPaletteState extends State<_CommandPalette> {
                         final command = commands[index];
                         return ListTile(
                           dense: true,
-                          leading: Icon(command.icon, size: 20, color: _muted),
-                          title: Text(command.label, style: const TextStyle(color: _text, fontSize: 14.5)),
+                          leading: Icon(command.icon, size: 20, color: ed.muted),
+                          title: Text(command.label, style: TextStyle(color: ed.text, fontSize: 14.5)),
                           trailing: command.checked == null
                               ? null
                               : Switch(value: command.checked!, onChanged: (_) => Navigator.pop(context, command)),
@@ -1021,6 +1010,7 @@ class _EditorView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final ed = DeskconnEditorTheme.of(context);
     final lang = _languageFor(doc.name);
     final mode = lang == null ? null : builtinAllLanguages[lang];
     return CodeEditor(
@@ -1033,17 +1023,17 @@ class _EditorView extends StatelessWidget {
         fontSize: fontSize,
         fontFamily: 'monospace',
         fontHeight: 1.4,
-        textColor: _text,
-        backgroundColor: _bg,
-        cursorColor: _accent,
-        selectionColor: _accent.withValues(alpha: 0.3),
-        highlightColor: _dirty.withValues(alpha: 0.35),
-        cursorLineColor: DeskconnEditor.cursorLine,
+        textColor: ed.text,
+        backgroundColor: ed.background,
+        cursorColor: ed.accent,
+        selectionColor: ed.accent.withValues(alpha: 0.3),
+        highlightColor: ed.dirty.withValues(alpha: 0.35),
+        cursorLineColor: ed.cursorLine,
         codeTheme: mode == null
             ? null
             : CodeHighlightTheme(
                 languages: {lang!: CodeHighlightThemeMode(mode: mode, maxSize: _maxHighlightSize)},
-                theme: monokaiSublimeTheme,
+                theme: ed.syntax,
               ),
       ),
       padding: const EdgeInsets.fromLTRB(6, 8, 12, 80),
@@ -1054,18 +1044,18 @@ class _EditorView extends StatelessWidget {
           DefaultCodeLineNumber(
             controller: editingController,
             notifier: notifier,
-            textStyle: TextStyle(color: DeskconnEditor.lineNumber, fontSize: fontSize - 1, fontFamily: 'monospace'),
-            focusedTextStyle: TextStyle(color: _muted, fontSize: fontSize - 1, fontFamily: 'monospace'),
+            textStyle: TextStyle(color: ed.lineNumber, fontSize: fontSize - 1, fontFamily: 'monospace'),
+            focusedTextStyle: TextStyle(color: ed.muted, fontSize: fontSize - 1, fontFamily: 'monospace'),
           ),
           DefaultCodeChunkIndicator(
             width: 22,
             controller: chunkController,
             notifier: notifier,
-            painter: DefaultCodeChunkIndicatorPainter(color: _muted),
+            painter: DefaultCodeChunkIndicatorPainter(color: ed.muted),
           ),
         ],
       ),
-      leadingDivider: Container(width: 0.5, color: _border),
+      leadingDivider: Container(width: 0.5, color: ed.border),
     );
   }
 }
@@ -1169,6 +1159,7 @@ class _FindBar extends StatelessWidget implements PreferredSizeWidget {
 
   @override
   Widget build(BuildContext context) {
+    final ed = DeskconnEditorTheme.of(context);
     final value = controller.value;
     if (value == null) return const SizedBox.shrink();
     final result = value.result;
@@ -1191,13 +1182,13 @@ class _FindBar extends StatelessWidget implements PreferredSizeWidget {
         focusNode: focusNode,
         autocorrect: false,
         enableSuggestions: false,
-        style: const TextStyle(fontSize: 14, fontFamily: 'monospace', color: _text),
+        style: TextStyle(fontSize: 14, fontFamily: 'monospace', color: ed.text),
         decoration: InputDecoration(
           isDense: true,
           hintText: hint,
-          hintStyle: const TextStyle(color: _muted),
+          hintStyle: TextStyle(color: ed.muted),
           filled: true,
-          fillColor: _bg,
+          fillColor: ed.background,
           contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
           border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: BorderSide.none),
         ),
@@ -1218,9 +1209,9 @@ class _FindBar extends StatelessWidget implements PreferredSizeWidget {
 
     return CodeEditorTapRegion(
       child: Container(
-        decoration: const BoxDecoration(
-          color: _bar,
-          border: Border(bottom: BorderSide(color: _border, width: 0.5)),
+        decoration: BoxDecoration(
+          color: ed.bar,
+          border: Border(bottom: BorderSide(color: ed.border, width: 0.5)),
         ),
         padding: const EdgeInsets.only(left: 8),
         child: Column(
@@ -1233,7 +1224,7 @@ class _FindBar extends StatelessWidget implements PreferredSizeWidget {
                   field(controller.findInputController, controller.findInputFocusNode, 'Find'),
                   Padding(
                     padding: const EdgeInsets.only(left: 8),
-                    child: Text(count, style: const TextStyle(color: _muted, fontSize: 12)),
+                    child: Text(count, style: TextStyle(color: ed.muted, fontSize: 12)),
                   ),
                   iconButton(Icons.keyboard_arrow_up, 'Previous', hasMatches ? controller.previousMatch : null),
                   iconButton(Icons.keyboard_arrow_down, 'Next', hasMatches ? controller.nextMatch : null),
@@ -1370,11 +1361,12 @@ class _ChangeBars extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final ed = DeskconnEditorTheme.of(context);
     return ValueListenableBuilder<CodeIndicatorValue?>(
       valueListenable: notifier,
       builder: (context, value, _) => CustomPaint(
         size: const Size(4, double.infinity),
-        painter: _ChangeBarsPainter(value?.paragraphs ?? const [], changes),
+        painter: _ChangeBarsPainter(value?.paragraphs ?? const [], changes, added: ed.added, modified: ed.modified),
       ),
     );
   }
@@ -1383,14 +1375,18 @@ class _ChangeBars extends StatelessWidget {
 class _ChangeBarsPainter extends CustomPainter {
   final List<CodeLineRenderParagraph> paragraphs;
   final Map<int, LineChange> changes;
+  final Color addedColor;
+  final Color modifiedColor;
 
-  _ChangeBarsPainter(this.paragraphs, this.changes);
+  _ChangeBarsPainter(this.paragraphs, this.changes, {required Color added, required Color modified})
+    : addedColor = added,
+      modifiedColor = modified;
 
   @override
   void paint(Canvas canvas, Size size) {
     if (changes.isEmpty) return;
-    final added = Paint()..color = _added;
-    final modified = Paint()..color = DeskconnGit.modified;
+    final added = Paint()..color = addedColor;
+    final modified = Paint()..color = modifiedColor;
     for (final paragraph in paragraphs) {
       final change = changes[paragraph.index];
       if (change == null) continue;
@@ -1402,7 +1398,11 @@ class _ChangeBarsPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_ChangeBarsPainter old) => old.paragraphs != paragraphs || old.changes != changes;
+  bool shouldRepaint(_ChangeBarsPainter old) =>
+      old.paragraphs != paragraphs ||
+      old.changes != changes ||
+      old.addedColor != addedColor ||
+      old.modifiedColor != modifiedColor;
 }
 
 class _ReviewView extends StatelessWidget {
@@ -1413,6 +1413,7 @@ class _ReviewView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final ed = DeskconnEditorTheme.of(context);
     final text = doc.controller.text;
     String? note;
     var lines = const <ReviewLine>[];
@@ -1429,7 +1430,7 @@ class _ReviewView extends StatelessWidget {
         if (lines.every((l) => l.kind == ReviewKind.context)) note = 'No changes since the last commit';
       }
     }
-    final (oldLines, newLines) = note == null ? _highlightReview(doc, text) : (null, null);
+    final (oldLines, newLines) = note == null ? _highlightReview(doc, text, ed.syntax) : (null, null);
     final added = lines.where((l) => l.kind == ReviewKind.added).length;
     final removed = lines.where((l) => l.kind == ReviewKind.removed).length;
     final rows = note != null
@@ -1443,25 +1444,25 @@ class _ReviewView extends StatelessWidget {
         Container(
           height: 40,
           padding: const EdgeInsets.symmetric(horizontal: 12),
-          decoration: const BoxDecoration(
-            color: _bar,
-            border: Border(bottom: BorderSide(color: _border, width: 0.5)),
+          decoration: BoxDecoration(
+            color: ed.bar,
+            border: Border(bottom: BorderSide(color: ed.border, width: 0.5)),
           ),
           child: Row(
             children: [
               if (note != null)
                 Expanded(
-                  child: Text(note, style: const TextStyle(color: _muted, fontSize: 13)),
+                  child: Text(note, style: TextStyle(color: ed.muted, fontSize: 13)),
                 )
               else ...[
                 Text(
                   '+$added',
-                  style: const TextStyle(color: _added, fontWeight: FontWeight.w600),
+                  style: TextStyle(color: ed.added, fontWeight: FontWeight.w600),
                 ),
                 const SizedBox(width: 10),
                 Text(
                   '−$removed',
-                  style: const TextStyle(color: _removed, fontWeight: FontWeight.w600),
+                  style: TextStyle(color: ed.removed, fontWeight: FontWeight.w600),
                 ),
                 const Spacer(),
                 TextButton(
@@ -1488,11 +1489,11 @@ class _ReviewView extends StatelessWidget {
                     onChanged();
                   },
                   child: Container(
-                    color: _accent.withValues(alpha: 0.06),
+                    color: ed.accent.withValues(alpha: 0.06),
                     padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 12),
                     child: Text(
                       '⋯  ${row.count} unchanged line${row.count == 1 ? '' : 's'}',
-                      style: const TextStyle(color: _accent, fontSize: 12),
+                      style: TextStyle(color: ed.accent, fontSize: 12),
                     ),
                   ),
                 );
@@ -1512,7 +1513,7 @@ class _ReviewView extends StatelessWidget {
 
 typedef _HighlightedLines = List<List<TextSpan>>;
 
-const _reviewCodeStyle = TextStyle(color: _text, fontFamily: 'monospace', fontSize: 12.5, height: 1.4);
+const _reviewCodeStyle = TextStyle(fontFamily: 'monospace', fontSize: 12.5, height: 1.4);
 
 final _reviewHighlighter = Highlight();
 
@@ -1521,23 +1522,25 @@ List<TextSpan>? _lineAt(_HighlightedLines? lines, int? number) {
   return lines[number - 1];
 }
 
-(_HighlightedLines?, _HighlightedLines?) _highlightReview(_EditorDoc doc, String text) {
+(_HighlightedLines?, _HighlightedLines?) _highlightReview(_EditorDoc doc, String text, Map<String, TextStyle> syntax) {
   final baseline = doc.git.baselineFor(text);
   final cached = doc.reviewHighlight;
-  if (cached != null && cached.$1 == baseline && cached.$2 == text) return (cached.$3, cached.$4);
+  if (cached != null && cached.$1 == baseline && cached.$2 == text && identical(cached.$3, syntax)) {
+    return (cached.$4, cached.$5);
+  }
   final lang = _languageFor(doc.name);
-  final result = (_highlightLines(baseline, lang), _highlightLines(text, lang));
-  doc.reviewHighlight = (baseline, text, result.$1, result.$2);
+  final result = (_highlightLines(baseline, lang, syntax), _highlightLines(text, lang, syntax));
+  doc.reviewHighlight = (baseline, text, syntax, result.$1, result.$2);
   return result;
 }
 
-_HighlightedLines? _highlightLines(String text, String? lang) {
+_HighlightedLines? _highlightLines(String text, String? lang, Map<String, TextStyle> syntax) {
   if (lang == null || text.isEmpty || text.length > _maxHighlightSize) return null;
   final mode = builtinAllLanguages[lang];
   if (mode == null) return null;
   try {
     _reviewHighlighter.registerLanguage(lang, mode);
-    final renderer = TextSpanRenderer(null, monokaiSublimeTheme);
+    final renderer = TextSpanRenderer(null, syntax);
     _reviewHighlighter.highlight(code: text, language: lang).render(renderer);
     final root = renderer.span;
     if (root == null) return null;
@@ -1573,12 +1576,13 @@ class _ReviewRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final ed = DeskconnEditorTheme.of(context);
     final (background, sign, signColor) = switch (line.kind) {
-      ReviewKind.added => (_added.withValues(alpha: 0.14), '+', _added),
-      ReviewKind.removed => (_removed.withValues(alpha: 0.14), '−', _removed),
-      ReviewKind.context => (Colors.transparent, ' ', _muted),
+      ReviewKind.added => (ed.added.withValues(alpha: 0.14), '+', ed.added),
+      ReviewKind.removed => (ed.removed.withValues(alpha: 0.14), '−', ed.removed),
+      ReviewKind.context => (Colors.transparent, ' ', ed.muted),
     };
-    const numberStyle = TextStyle(color: DeskconnEditor.lineNumber, fontSize: 11, fontFamily: 'monospace', height: 1.5);
+    final numberStyle = TextStyle(color: ed.lineNumber, fontSize: 11, fontFamily: 'monospace', height: 1.5);
     return Container(
       color: background,
       padding: const EdgeInsets.only(right: 12),
@@ -1603,8 +1607,13 @@ class _ReviewRow extends StatelessWidget {
           ),
           Expanded(
             child: spans == null
-                ? Text(line.text.replaceAll('\t', '    '), style: _reviewCodeStyle)
-                : Text.rich(TextSpan(style: _reviewCodeStyle, children: spans)),
+                ? Text(line.text.replaceAll('\t', '    '), style: _reviewCodeStyle.copyWith(color: ed.text))
+                : Text.rich(
+                    TextSpan(
+                      style: _reviewCodeStyle.copyWith(color: ed.text),
+                      children: spans,
+                    ),
+                  ),
           ),
         ],
       ),
@@ -1651,6 +1660,7 @@ class _KeyBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final ed = DeskconnEditorTheme.of(context);
     Widget key(Widget child, VoidCallback? onTap, {double width = 40}) => SizedBox(
       width: width,
       child: InkWell(
@@ -1661,36 +1671,36 @@ class _KeyBar extends StatelessWidget {
 
     return Container(
       height: 42,
-      decoration: const BoxDecoration(
-        color: _bar,
-        border: Border(top: BorderSide(color: _border, width: 0.5)),
+      decoration: BoxDecoration(
+        color: ed.bar,
+        border: Border(top: BorderSide(color: ed.border, width: 0.5)),
       ),
       child: ValueListenableBuilder(
         valueListenable: controller,
         builder: (context, _, _) => ListView(
           scrollDirection: Axis.horizontal,
           children: [
-            key(const Icon(Icons.keyboard_tab, size: 20, color: _text), () => onInsert('\t'), width: 48),
+            key(Icon(Icons.keyboard_tab, size: 20, color: ed.text), () => onInsert('\t'), width: 48),
             key(
-              Icon(Icons.undo, size: 20, color: controller.canUndo ? _text : _border),
+              Icon(Icons.undo, size: 20, color: controller.canUndo ? ed.text : ed.border),
               controller.canUndo ? controller.undo : null,
             ),
             key(
-              Icon(Icons.redo, size: 20, color: controller.canRedo ? _text : _border),
+              Icon(Icons.redo, size: 20, color: controller.canRedo ? ed.text : ed.border),
               controller.canRedo ? controller.redo : null,
             ),
-            Container(width: 0.5, margin: const EdgeInsets.symmetric(vertical: 10), color: _border),
+            Container(width: 0.5, margin: const EdgeInsets.symmetric(vertical: 10), color: ed.border),
             for (final (icon, direction) in _arrows)
-              key(Icon(icon, size: 20, color: _text), () {
+              key(Icon(icon, size: 20, color: ed.text), () {
                 controller.moveCursor(direction);
                 controller.makeCursorVisible();
               }),
-            Container(width: 0.5, margin: const EdgeInsets.symmetric(vertical: 10), color: _border),
+            Container(width: 0.5, margin: const EdgeInsets.symmetric(vertical: 10), color: ed.border),
             for (final symbol in _symbols)
               key(
                 Text(
                   symbol,
-                  style: const TextStyle(color: _text, fontFamily: 'monospace', fontSize: 16),
+                  style: TextStyle(color: ed.text, fontFamily: 'monospace', fontSize: 16),
                 ),
                 () => onInsert(symbol),
                 width: 36,
@@ -1711,18 +1721,19 @@ class _Message extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final ed = DeskconnEditorTheme.of(context);
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(24),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 40, color: _muted),
+            Icon(icon, size: 40, color: ed.muted),
             const SizedBox(height: 12),
             Text(
               message,
               textAlign: TextAlign.center,
-              style: const TextStyle(color: _muted),
+              style: TextStyle(color: ed.muted),
             ),
             const SizedBox(height: 16),
             OutlinedButton(onPressed: action.$2, child: Text(action.$1)),
