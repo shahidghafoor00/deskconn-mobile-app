@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:deskconn_mobile_app/theme/system_ui.dart';
 import 'package:deskconn_mobile_app/core/constants.dart';
 import 'package:deskconn_mobile_app/core/network/connectivity_service.dart';
 import 'package:deskconn_mobile_app/core/terminal/terminal_background_service.dart';
@@ -738,6 +739,7 @@ class _ScreenshotPreviewScreenState extends State<_ScreenshotPreviewScreen> {
         title: const Text('Screenshot'),
         backgroundColor: DeskconnOverlay.playerBackground,
         foregroundColor: DeskconnOverlay.foreground,
+        systemOverlayStyle: DeskconnSystemUi.darkScreen,
         elevation: 0,
         actions: [
           _isSaving

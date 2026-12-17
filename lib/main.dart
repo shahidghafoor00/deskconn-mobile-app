@@ -92,7 +92,9 @@ Future<void> main() async {
     }
   });
 
-  runApp(const DeskconnApp());
+  // A broken preferences store must not keep the app from starting: fall back to System Default.
+  final themeMode = await ThemeProvider.loadSavedMode().catchError((_) => ThemeMode.system);
+  runApp(DeskconnApp(initialThemeMode: themeMode));
 
   unawaited(_initializeAppServices());
 }
@@ -109,7 +111,9 @@ Future<void> _initializeAppServices() async {
 }
 
 class DeskconnApp extends StatelessWidget {
-  const DeskconnApp({super.key});
+  const DeskconnApp({super.key, this.initialThemeMode = ThemeMode.system});
+
+  final ThemeMode initialThemeMode;
 
   @override
   Widget build(BuildContext context) {
@@ -117,7 +121,7 @@ class DeskconnApp extends StatelessWidget {
       providers: [
         ChangeNotifierProvider(create: (_) => AuthProvider()),
         ChangeNotifierProvider(create: (_) => SessionProvider()),
-        ChangeNotifierProvider(create: (_) => ThemeProvider()),
+        ChangeNotifierProvider(create: (_) => ThemeProvider(initialMode: initialThemeMode)),
       ],
       child: Consumer<ThemeProvider>(
         builder: (context, theme, _) {

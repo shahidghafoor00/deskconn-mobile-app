@@ -12,6 +12,7 @@ import 'package:chewie/chewie.dart';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:deskconn_mobile_app/theme/system_ui.dart';
 import 'package:deskconn_mobile_app/core/errors/deskconn_error_mapper.dart';
 import 'package:deskconn_mobile_app/core/network/connectivity_service.dart';
 import 'package:deskconn_mobile_app/core/responsive.dart';
@@ -1942,6 +1943,7 @@ class _FilePreviewScreenState extends State<FilePreviewScreen> {
           title: Text(_currentEntry.name, style: const TextStyle(fontSize: 14), overflow: TextOverflow.ellipsis),
           backgroundColor: DeskconnColors.darkBackground,
           foregroundColor: DeskconnOverlay.foreground,
+          systemOverlayStyle: DeskconnSystemUi.darkScreen,
           elevation: 0,
         ),
         body: _entries.length > 1

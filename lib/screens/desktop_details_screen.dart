@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:deskconn_mobile_app/core/wamp/core_client.dart';
@@ -15,6 +14,7 @@ import 'package:deskconn_mobile_app/core/wamp/last_used_realm_store.dart';
 import 'package:deskconn_mobile_app/core/wamp/machine_switcher.dart';
 import 'package:deskconn_mobile_app/core/wamp/session_encryption.dart';
 import 'package:deskconn_mobile_app/core/vpn/vpn_platform.dart';
+import 'package:deskconn_mobile_app/theme/system_ui.dart';
 import 'package:deskconn_mobile_app/providers/session_provider.dart';
 import 'package:deskconn_mobile_app/core/window_manager/desktop_window.dart';
 import 'package:deskconn_mobile_app/screens/account_screen.dart';
@@ -38,6 +38,7 @@ import 'package:deskconn_mobile_app/widgets/floating_window.dart';
 import 'package:deskconn_mobile_app/widgets/recents_view.dart';
 import 'package:app_engine/app_engine.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/rendering.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -1655,16 +1656,19 @@ class _DesktopDetailsScreenState extends State<DesktopDetailsScreen>
         title: 'Terminal',
         icon: Icons.terminal,
         iconColor: DeskconnPalette.of(context).osDebian,
-        builder: (_, close) => Scaffold(
-          backgroundColor: DeskconnOverlay.videoBackground,
-          body: SafeArea(
-            bottom: false,
-            child: TerminalTabsView(
-              realm: realm,
-              desktopName: desktopName,
-              webRtcEnabled: webRtcEnabled,
-              embedded: true,
-              onRequestClose: close,
+        builder: (_, close) => AnnotatedRegion<SystemUiOverlayStyle>(
+          value: DeskconnSystemUi.darkScreen,
+          child: Scaffold(
+            backgroundColor: DeskconnOverlay.videoBackground,
+            body: SafeArea(
+              bottom: false,
+              child: TerminalTabsView(
+                realm: realm,
+                desktopName: desktopName,
+                webRtcEnabled: webRtcEnabled,
+                embedded: true,
+                onRequestClose: close,
+              ),
             ),
           ),
         ),

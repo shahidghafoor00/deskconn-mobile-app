@@ -5,6 +5,10 @@ import 'package:flutter/services.dart';
 class DeskconnSystemUi {
   const DeskconnSystemUi._();
 
+  /// For screens that stay dark in both themes (terminal, editor, media): light status bar icons,
+  /// whichever theme the rest of the app is in.
+  static final SystemUiOverlayStyle darkScreen = overlayStyle(Brightness.dark);
+
   static SystemUiOverlayStyle overlayStyle(Brightness brightness) {
     final isDark = brightness == Brightness.dark;
 

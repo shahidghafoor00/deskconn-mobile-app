@@ -8,6 +8,7 @@ import 'package:re_highlight/re_highlight.dart';
 import 'package:re_highlight/styles/monokai-sublime.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:deskconn_mobile_app/theme/system_ui.dart';
 import 'package:deskconn_mobile_app/core/file_explorer/file_explorer_controller.dart';
 import 'package:deskconn_mobile_app/core/terminal/terminal_background_service.dart';
 import 'package:deskconn_mobile_app/core/text_editor/editor_files.dart';
@@ -623,6 +624,7 @@ class _TextEditorScreenState extends State<TextEditorScreen> with WidgetsBinding
     return AppBar(
       backgroundColor: _bar,
       foregroundColor: _text,
+      systemOverlayStyle: DeskconnSystemUi.darkScreen,
       elevation: 0,
       scrolledUnderElevation: 0,
       titleSpacing: 0,
