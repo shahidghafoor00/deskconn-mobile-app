@@ -9,7 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:deskconn_mobile_app/providers/session_provider.dart';
 
-enum AppShellSection { account, desktops, settings }
+enum AppShellSection { account, settings }
 
 class AppShell extends StatelessWidget {
   final String title;
@@ -31,14 +31,8 @@ class AppShell extends StatelessWidget {
     BuildContext context, {
     required AppShellSection section,
     required WidgetBuilder builder,
-    bool closeDrawer = false,
   }) async {
-    if (closeDrawer) Navigator.pop(context);
     if (section == currentSection) return;
-    if (section == AppShellSection.desktops) {
-      Navigator.of(context).popUntil((route) => route.isFirst);
-      return;
-    }
     await Navigator.of(context).push(MaterialPageRoute(builder: builder));
   }
 
@@ -65,14 +59,10 @@ class AppShell extends StatelessWidget {
       colorScheme: colorScheme,
       session: session,
       openSection: _openSection,
-      closeDrawerOnTap: !showSidebar,
     );
-
-    final showMobileDrawer = !showSidebar && currentSection == AppShellSection.desktops;
 
     return Scaffold(
       appBar: AppBar(title: Text(title), bottom: bottom, actions: actions),
-      drawer: showMobileDrawer ? Drawer(child: sidebar) : null,
       body: showSidebar
           ? Row(
               children: [
@@ -93,14 +83,8 @@ class _AppSidebar extends StatelessWidget {
   final String initial;
   final ColorScheme colorScheme;
   final SessionProvider session;
-  final Future<void> Function(
-    BuildContext context, {
-    required AppShellSection section,
-    required WidgetBuilder builder,
-    bool closeDrawer,
-  })
+  final Future<void> Function(BuildContext context, {required AppShellSection section, required WidgetBuilder builder})
   openSection;
-  final bool closeDrawerOnTap;
 
   const _AppSidebar({
     required this.currentSection,
@@ -110,7 +94,6 @@ class _AppSidebar extends StatelessWidget {
     required this.colorScheme,
     required this.session,
     required this.openSection,
-    required this.closeDrawerOnTap,
   });
 
   @override
@@ -120,12 +103,7 @@ class _AppSidebar extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           InkWell(
-            onTap: () => openSection(
-              context,
-              section: AppShellSection.account,
-              builder: (_) => const AccountScreen(),
-              closeDrawer: closeDrawerOnTap,
-            ),
+            onTap: () => openSection(context, section: AppShellSection.account, builder: (_) => const AccountScreen()),
             child: Container(
               color: colorScheme.surfaceContainerHighest,
               padding: const EdgeInsets.fromLTRB(20, 28, 20, 20),
@@ -155,12 +133,8 @@ class _AppSidebar extends StatelessWidget {
                 _NavTile(
                   destination: DeskconnDestination.settings,
                   selected: currentSection == AppShellSection.settings,
-                  onTap: () => openSection(
-                    context,
-                    section: AppShellSection.settings,
-                    builder: (_) => const SettingsScreen(),
-                    closeDrawer: closeDrawerOnTap,
-                  ),
+                  onTap: () =>
+                      openSection(context, section: AppShellSection.settings, builder: (_) => const SettingsScreen()),
                 ),
               ],
             ),
@@ -172,7 +146,6 @@ class _AppSidebar extends StatelessWidget {
               title: Text('Logout', style: TextStyle(color: Theme.of(context).colorScheme.error)),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
               onTap: () async {
-                if (closeDrawerOnTap) Navigator.pop(context);
                 await session.logout();
                 if (context.mounted) {
                   Navigator.pushAndRemoveUntil(

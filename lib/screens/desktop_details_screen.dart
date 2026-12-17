@@ -33,7 +33,7 @@ import 'package:deskconn_mobile_app/theme/type_scale.dart';
 import 'package:deskconn_mobile_app/core/device/device_identity.dart';
 import 'package:deskconn_mobile_app/screens/settings_screen.dart';
 import 'package:deskconn_mobile_app/widgets/app_dock.dart';
-import 'package:deskconn_mobile_app/widgets/nav_destination.dart';
+import 'package:deskconn_mobile_app/widgets/desktop_nav_bar.dart';
 import 'package:deskconn_mobile_app/widgets/floating_window.dart';
 import 'package:deskconn_mobile_app/widgets/recents_view.dart';
 import 'package:app_engine/app_engine.dart';
@@ -152,7 +152,7 @@ class _MachinePagerState extends State<MachinePager> {
         if (!didPop) setState(() => _showSettings = false);
       },
       child: Scaffold(
-        bottomNavigationBar: _DesktopNavBar(
+        bottomNavigationBar: DesktopNavBar(
           onWallpaper: !_showSettings,
           settingsSelected: _showSettings,
           onMachineTap: () {
@@ -434,8 +434,11 @@ class _DesktopDetailsScreenState extends State<DesktopDetailsScreen>
     await switchMachine(
       context,
       currentRealm: _realm,
-      bottomBar: (routeContext) =>
-          _overlayNavBar(routeContext, machinesSelected: true, onApps: () => Navigator.pop(routeContext)),
+      onApps: (routeContext) => Navigator.pop(routeContext),
+      onSettings: (routeContext) {
+        Navigator.pop(routeContext);
+        _openSettings(context);
+      },
     );
     if (mounted) unawaited(_probeDesktopConnection());
   }
@@ -469,11 +472,11 @@ class _DesktopDetailsScreenState extends State<DesktopDetailsScreen>
       builder: (context, choices, _) {
         final gradient = wallpaperGradientById(realm == null ? null : choices[realm]);
         if (gradient != null) return DecoratedBox(decoration: BoxDecoration(gradient: gradient.gradient));
-        if (wallpaper == null) return const _DefaultWallpaper();
+        if (wallpaper == null) return const DefaultWallpaper();
         return Stack(
           fit: StackFit.expand,
           children: [
-            Image.memory(wallpaper, fit: BoxFit.cover, errorBuilder: (_, _, _) => const _DefaultWallpaper()),
+            Image.memory(wallpaper, fit: BoxFit.cover, errorBuilder: (_, _, _) => const DefaultWallpaper()),
             Container(color: DeskconnOverlay.scrimSoft),
           ],
         );
@@ -513,7 +516,7 @@ class _DesktopDetailsScreenState extends State<DesktopDetailsScreen>
                     onTap: () => Navigator.pop(context, (null,)),
                     child: machineWallpaper != null
                         ? Image.memory(machineWallpaper, fit: BoxFit.cover)
-                        : const _DefaultWallpaper(),
+                        : const DefaultWallpaper(),
                   ),
                   for (final gradient in wallpaperGradients)
                     _WallpaperSwatch(
@@ -788,13 +791,12 @@ class _DesktopDetailsScreenState extends State<DesktopDetailsScreen>
     Navigator.push(context, MaterialPageRoute(builder: (_) => const SettingsScreen()));
   }
 
-  Widget _overlayNavBar(BuildContext routeContext, {required VoidCallback onApps, bool machinesSelected = false}) {
-    return _DesktopNavBar(
+  Widget _overlayNavBar(BuildContext routeContext, {required VoidCallback onApps}) {
+    return DesktopNavBar(
       onWallpaper: true,
-      machinesSelected: machinesSelected,
       onMachineTap: () {
         Navigator.pop(routeContext);
-        if (!machinesSelected) unawaited(_openMachines());
+        unawaited(_openMachines());
       },
       onWindowsTap: onApps,
       onSettingsTap: () {
@@ -893,7 +895,7 @@ class _DesktopDetailsScreenState extends State<DesktopDetailsScreen>
           child: Scaffold(
             bottomNavigationBar: widget.handle != null
                 ? null
-                : _DesktopNavBar(
+                : DesktopNavBar(
                     onWallpaper: true,
                     onMachineTap: _openMachines,
                     onWindowsTap: () => _openRecents(context),
@@ -1961,146 +1963,6 @@ class _WallpaperSwatch extends StatelessWidget {
           const SizedBox(height: 6),
           Text(label, style: Theme.of(context).textTheme.labelSmall, maxLines: 1, overflow: TextOverflow.ellipsis),
         ],
-      ),
-    );
-  }
-}
-
-class _DefaultWallpaper extends StatelessWidget {
-  const _DefaultWallpaper();
-
-  @override
-  Widget build(BuildContext context) {
-    return const DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [DeskconnOverlay.wallpaperStart, DeskconnOverlay.wallpaperMid, DeskconnOverlay.wallpaperEnd],
-        ),
-      ),
-    );
-  }
-}
-
-class _DesktopNavBar extends StatefulWidget {
-  final bool onWallpaper;
-  final bool settingsSelected;
-  final bool machinesSelected;
-  final VoidCallback onMachineTap;
-  final VoidCallback onWindowsTap;
-  final VoidCallback onSettingsTap;
-
-  const _DesktopNavBar({
-    required this.onMachineTap,
-    required this.onWindowsTap,
-    required this.onSettingsTap,
-    this.onWallpaper = false,
-    this.settingsSelected = false,
-    this.machinesSelected = false,
-  });
-
-  @override
-  State<_DesktopNavBar> createState() => _DesktopNavBarState();
-}
-
-class _DesktopNavBarState extends State<_DesktopNavBar> {
-  bool _fromSystemEdge = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    final background = widget.onWallpaper ? DeskconnOverlay.scrimHeavy : colorScheme.surface;
-    final dividerColor = widget.onWallpaper ? DeskconnOverlay.divider : colorScheme.outlineVariant;
-    final selectedColor = widget.onWallpaper ? DeskconnOverlay.foreground : colorScheme.primary;
-    final unselectedColor = widget.onWallpaper
-        ? DeskconnOverlay.hairline
-        : colorScheme.onSurface.withValues(alpha: 0.55);
-
-    return GestureDetector(
-      onVerticalDragStart: (details) {
-        final screenHeight = MediaQuery.sizeOf(context).height;
-        _fromSystemEdge = details.globalPosition.dy >= screenHeight - MediaQuery.systemGestureInsetsOf(context).bottom;
-      },
-      onVerticalDragEnd: (details) {
-        if (!_fromSystemEdge && (details.primaryVelocity ?? 0) < -300) widget.onWindowsTap();
-      },
-      child: Container(
-        decoration: BoxDecoration(
-          color: background,
-          border: Border(top: BorderSide(color: dividerColor)),
-        ),
-        child: SafeArea(
-          top: false,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 2),
-            child: Row(
-              children: [
-                _DesktopNavBarItem(
-                  destination: DeskconnDestination.machines,
-                  color: widget.machinesSelected ? selectedColor : unselectedColor,
-                  onTap: widget.onMachineTap,
-                  selected: widget.machinesSelected,
-                ),
-                _DesktopNavBarItem(
-                  destination: DeskconnDestination.apps,
-                  color: widget.settingsSelected || widget.machinesSelected ? unselectedColor : selectedColor,
-                  onTap: widget.onWindowsTap,
-                  selected: !widget.settingsSelected && !widget.machinesSelected,
-                ),
-                _DesktopNavBarItem(
-                  destination: DeskconnDestination.settings,
-                  color: widget.settingsSelected ? selectedColor : unselectedColor,
-                  onTap: widget.onSettingsTap,
-                  selected: widget.settingsSelected,
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _DesktopNavBarItem extends StatelessWidget {
-  final DeskconnDestination destination;
-  final Color color;
-  final VoidCallback onTap;
-  final bool selected;
-
-  const _DesktopNavBarItem({
-    required this.destination,
-    required this.color,
-    required this.onTap,
-    this.selected = false,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Expanded(
-      child: Material(
-        type: MaterialType.transparency,
-        child: InkWell(
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 2),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(destination.icon, size: 20, color: color),
-                const SizedBox(height: 2),
-                Text(
-                  destination.label,
-                  style: DeskconnText.caption.copyWith(
-                    color: color,
-                    fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
       ),
     );
   }
