@@ -823,17 +823,17 @@ class _FileExplorerScreenState extends State<FileExplorerScreen> {
       child: SafeArea(
         child: Column(
           children: [
-            const DrawerHeader(
-              decoration: BoxDecoration(color: DeskconnColors.primary),
+            DrawerHeader(
+              decoration: BoxDecoration(color: palette.drawerHeader),
               child: Center(
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Icon(Icons.folder_shared, size: 48, color: DeskconnOverlay.foreground),
+                    Icon(Icons.folder_shared, size: 48, color: palette.onDrawerHeader),
                     SizedBox(height: 12),
                     Text(
                       'Files',
-                      style: TextStyle(color: DeskconnOverlay.foreground, fontSize: 18, fontWeight: FontWeight.bold),
+                      style: TextStyle(color: palette.onDrawerHeader, fontSize: 18, fontWeight: FontWeight.bold),
                     ),
                   ],
                 ),
@@ -1938,10 +1938,10 @@ class _FilePreviewScreenState extends State<FilePreviewScreen> {
         Navigator.pop(context, _contentChanged);
       },
       child: Scaffold(
-        backgroundColor: DeskconnColors.darkBackground,
+        backgroundColor: DeskconnOverlay.mediaBackground,
         appBar: AppBar(
           title: Text(_currentEntry.name, style: const TextStyle(fontSize: 14), overflow: TextOverflow.ellipsis),
-          backgroundColor: DeskconnColors.darkBackground,
+          backgroundColor: DeskconnOverlay.mediaBackground,
           foregroundColor: DeskconnOverlay.foreground,
           systemOverlayStyle: DeskconnSystemUi.darkScreen,
           elevation: 0,
@@ -2010,7 +2010,7 @@ class _GalleryActionBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ColoredBox(
-      color: DeskconnColors.darkBackground,
+      color: DeskconnOverlay.mediaBackground,
       child: SafeArea(
         top: false,
         child: Padding(

@@ -11,6 +11,9 @@ class DeskconnOverlay {
   static const foregroundMuted = Color(0xB3FFFFFF);
   static const foregroundFaint = Color(0x66FFFFFF);
   static const scrim = Color(0x59000000);
+
+  /// Dims the screen behind the full-screen loading indicator.
+  static const loaderScrim = Color(0x662C2E33);
   static const shadow = Color(0x59000000);
   static const dotShadow = Color(0x66000000);
   static const badge = Color(0xFFF97316);
@@ -26,6 +29,8 @@ class DeskconnOverlay {
   static const scrimStrong = Color(0x99000000);
   static const barrier = Color(0x8A000000);
   static const videoBackground = Color(0xFF000000);
+
+  /// Photo, video and file preview gallery background.
   static const mediaBackground = Color(0xFF0F1724);
   static const pdfBackground = Color(0xFFEEEEEE);
   static const iconMuted = Color(0xFF757575);
