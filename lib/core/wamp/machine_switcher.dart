@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 import 'package:deskconn_mobile_app/core/responsive.dart';
 import 'package:deskconn_mobile_app/providers/session_provider.dart';
 import 'package:deskconn_mobile_app/screens/access_management_screen.dart';
+import 'package:deskconn_mobile_app/screens/settings_screen.dart';
 import 'package:deskconn_mobile_app/theme/overlay.dart';
 import 'package:deskconn_mobile_app/theme/page_transitions.dart';
 import 'package:deskconn_mobile_app/theme/system_ui.dart';
@@ -58,6 +59,9 @@ class MachinesTab extends StatelessWidget {
   /// Blurs whatever is behind, such as the open desktop.
   final bool blurBackground;
 
+  /// Shows Settings in place of the machines, keeping the bar, as a desktop's Settings tab does.
+  final bool showSettings;
+
   final VoidCallback? onMachines;
   final VoidCallback onApps;
   final VoidCallback onSettings;
@@ -68,6 +72,7 @@ class MachinesTab extends StatelessWidget {
     this.home = false,
     this.animation,
     this.blurBackground = false,
+    this.showSettings = false,
     this.onMachines,
     required this.onApps,
     required this.onSettings,
@@ -86,12 +91,21 @@ class MachinesTab extends StatelessWidget {
       children: [
         Expanded(
           child: ClipRect(
-            child: MediaQuery.removePadding(context: context, removeBottom: true, child: machines),
+            child: MediaQuery.removePadding(
+              context: context,
+              removeBottom: true,
+              // Settings is built only while shown; the machines stay underneath, so they keep
+              // their state when the user comes back.
+              child: IndexedStack(
+                index: showSettings ? 1 : 0,
+                children: [machines, if (showSettings) const SettingsScreen()],
+              ),
+            ),
           ),
         ),
         DesktopNavBar(
-          onWallpaper: true,
-          machinesSelected: true,
+          machinesSelected: !showSettings,
+          settingsSelected: showSettings,
           onMachineTap: onMachines ?? () {},
           onWindowsTap: onApps,
           onSettingsTap: onSettings,

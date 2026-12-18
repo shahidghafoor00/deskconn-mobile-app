@@ -1,11 +1,17 @@
+import 'package:deskconn_mobile_app/theme/colors.dart';
+import 'package:deskconn_mobile_app/theme/motion.dart';
 import 'package:deskconn_mobile_app/theme/overlay.dart';
+import 'package:deskconn_mobile_app/theme/system_ui.dart';
 import 'package:deskconn_mobile_app/theme/type_scale.dart';
 import 'package:deskconn_mobile_app/widgets/nav_destination.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
-/// Machines / Apps / Settings bar at the bottom of a desktop, and of the machines home screen.
+/// The Machines / Apps / Settings bar, at the bottom of a desktop, its overlays and the machines
+/// home screen. It looks the same on every tab and screen and follows the app's theme; the selected
+/// tab gets a soft pill behind its icon. The phone's own navigation area below takes the bar's
+/// colour, so the two read as one surface.
 class DesktopNavBar extends StatefulWidget {
-  final bool onWallpaper;
   final bool settingsSelected;
   final bool machinesSelected;
   final VoidCallback onMachineTap;
@@ -17,7 +23,6 @@ class DesktopNavBar extends StatefulWidget {
     required this.onMachineTap,
     required this.onWindowsTap,
     required this.onSettingsTap,
-    this.onWallpaper = false,
     this.settingsSelected = false,
     this.machinesSelected = false,
   });
@@ -31,52 +36,49 @@ class _DesktopNavBarState extends State<DesktopNavBar> {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    final background = widget.onWallpaper ? DeskconnOverlay.scrimHeavy : colorScheme.surface;
-    final dividerColor = widget.onWallpaper ? DeskconnOverlay.divider : colorScheme.outlineVariant;
-    final selectedColor = widget.onWallpaper ? DeskconnOverlay.foreground : colorScheme.primary;
-    final unselectedColor = widget.onWallpaper
-        ? DeskconnOverlay.hairline
-        : colorScheme.onSurface.withValues(alpha: 0.55);
+    final theme = Theme.of(context);
+    final palette = DeskconnPalette.of(context);
+    final appsSelected = !widget.settingsSelected && !widget.machinesSelected;
 
-    return GestureDetector(
-      onVerticalDragStart: (details) {
-        final screenHeight = MediaQuery.sizeOf(context).height;
-        _fromSystemEdge = details.globalPosition.dy >= screenHeight - MediaQuery.systemGestureInsetsOf(context).bottom;
-      },
-      onVerticalDragEnd: (details) {
-        if (!_fromSystemEdge && (details.primaryVelocity ?? 0) < -300) widget.onWindowsTap();
-      },
-      child: Container(
-        decoration: BoxDecoration(
-          color: background,
-          border: Border(top: BorderSide(color: dividerColor)),
-        ),
-        child: SafeArea(
-          top: false,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 2),
-            child: Row(
-              children: [
-                _DesktopNavBarItem(
-                  destination: DeskconnDestination.machines,
-                  color: widget.machinesSelected ? selectedColor : unselectedColor,
-                  onTap: widget.onMachineTap,
-                  selected: widget.machinesSelected,
-                ),
-                _DesktopNavBarItem(
-                  destination: DeskconnDestination.apps,
-                  color: widget.settingsSelected || widget.machinesSelected ? unselectedColor : selectedColor,
-                  onTap: widget.onWindowsTap,
-                  selected: !widget.settingsSelected && !widget.machinesSelected,
-                ),
-                _DesktopNavBarItem(
-                  destination: DeskconnDestination.settings,
-                  color: widget.settingsSelected ? selectedColor : unselectedColor,
-                  onTap: widget.onSettingsTap,
-                  selected: widget.settingsSelected,
-                ),
-              ],
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: DeskconnSystemUi.overlayStyle(theme.brightness).copyWith(systemNavigationBarColor: palette.surface),
+      child: GestureDetector(
+        onVerticalDragStart: (details) {
+          final screenHeight = MediaQuery.sizeOf(context).height;
+          _fromSystemEdge =
+              details.globalPosition.dy >= screenHeight - MediaQuery.systemGestureInsetsOf(context).bottom;
+        },
+        onVerticalDragEnd: (details) {
+          if (!_fromSystemEdge && (details.primaryVelocity ?? 0) < -300) widget.onWindowsTap();
+        },
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: palette.surface,
+            border: Border(top: BorderSide(color: palette.cardBorder)),
+          ),
+          child: SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Row(
+                children: [
+                  _DesktopNavBarItem(
+                    destination: DeskconnDestination.machines,
+                    onTap: widget.onMachineTap,
+                    selected: widget.machinesSelected,
+                  ),
+                  _DesktopNavBarItem(
+                    destination: DeskconnDestination.apps,
+                    onTap: widget.onWindowsTap,
+                    selected: appsSelected,
+                  ),
+                  _DesktopNavBarItem(
+                    destination: DeskconnDestination.settings,
+                    onTap: widget.onSettingsTap,
+                    selected: widget.settingsSelected,
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -87,19 +89,17 @@ class _DesktopNavBarState extends State<DesktopNavBar> {
 
 class _DesktopNavBarItem extends StatelessWidget {
   final DeskconnDestination destination;
-  final Color color;
   final VoidCallback onTap;
   final bool selected;
 
-  const _DesktopNavBarItem({
-    required this.destination,
-    required this.color,
-    required this.onTap,
-    this.selected = false,
-  });
+  const _DesktopNavBarItem({required this.destination, required this.onTap, this.selected = false});
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final palette = DeskconnPalette.of(context);
+    final color = selected ? scheme.primary : palette.muted;
+
     return Expanded(
       child: Material(
         type: MaterialType.transparency,
@@ -110,8 +110,17 @@ class _DesktopNavBarItem extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(destination.icon, size: 20, color: color),
-                const SizedBox(height: 2),
+                AnimatedContainer(
+                  duration: DeskconnMotion.normal,
+                  curve: Curves.easeOut,
+                  padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: selected ? scheme.primary.withValues(alpha: 0.12) : null,
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: Icon(destination.icon, size: 22, color: color),
+                ),
+                const SizedBox(height: 4),
                 Text(
                   destination.label,
                   style: DeskconnText.caption.copyWith(

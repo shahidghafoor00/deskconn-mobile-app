@@ -153,7 +153,6 @@ class _MachinePagerState extends State<MachinePager> {
       },
       child: Scaffold(
         bottomNavigationBar: DesktopNavBar(
-          onWallpaper: !_showSettings,
           settingsSelected: _showSettings,
           onMachineTap: () {
             setState(() => _showSettings = false);
@@ -793,7 +792,6 @@ class _DesktopDetailsScreenState extends State<DesktopDetailsScreen>
 
   Widget _overlayNavBar(BuildContext routeContext, {required VoidCallback onApps}) {
     return DesktopNavBar(
-      onWallpaper: true,
       onMachineTap: () {
         Navigator.pop(routeContext);
         unawaited(_openMachines());
@@ -896,7 +894,6 @@ class _DesktopDetailsScreenState extends State<DesktopDetailsScreen>
             bottomNavigationBar: widget.handle != null
                 ? null
                 : DesktopNavBar(
-                    onWallpaper: true,
                     onMachineTap: _openMachines,
                     onWindowsTap: () => _openRecents(context),
                     onSettingsTap: () => _openSettings(context),
