@@ -30,6 +30,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:deskconn_mobile_app/core/update/update_service.dart';
 import 'package:deskconn_mobile_app/firebase_options.dart';
+import 'package:deskconn_mobile_app/widgets/dismiss_keyboard_on_tap.dart';
 import 'package:provider/provider.dart';
 
 final navigatorKey = GlobalKey<NavigatorState>();
@@ -117,33 +118,37 @@ class DeskconnApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MultiProvider(
-      providers: [
-        ChangeNotifierProvider(create: (_) => AuthProvider()),
-        ChangeNotifierProvider(create: (_) => SessionProvider()),
-        ChangeNotifierProvider(create: (_) => ThemeProvider(initialMode: initialThemeMode)),
-      ],
-      child: Consumer<ThemeProvider>(
-        builder: (context, theme, _) {
-          return MaterialApp(
-            navigatorKey: navigatorKey,
-            scaffoldMessengerKey: scaffoldMessengerKey,
-            debugShowCheckedModeBanner: false,
-            theme: DeskconnTheme.light(),
-            darkTheme: DeskconnTheme.dark(),
-            themeMode: theme.mode,
-            onNavigationNotification: keepFrameworkHandlingBack,
-            builder: (context, child) {
-              final brightness = Theme.of(context).brightness;
+    // Wrap the entire app in DismissKeyboardOnTap to enable keyboard dismissal
+    // anywhere in the app when users tap outside of input fields
+    return DismissKeyboardOnTap(
+      child: MultiProvider(
+        providers: [
+          ChangeNotifierProvider(create: (_) => AuthProvider()),
+          ChangeNotifierProvider(create: (_) => SessionProvider()),
+          ChangeNotifierProvider(create: (_) => ThemeProvider(initialMode: initialThemeMode)),
+        ],
+        child: Consumer<ThemeProvider>(
+          builder: (context, theme, _) {
+            return MaterialApp(
+              navigatorKey: navigatorKey,
+              scaffoldMessengerKey: scaffoldMessengerKey,
+              debugShowCheckedModeBanner: false,
+              theme: DeskconnTheme.light(),
+              darkTheme: DeskconnTheme.dark(),
+              themeMode: theme.mode,
+              onNavigationNotification: keepFrameworkHandlingBack,
+              builder: (context, child) {
+                final brightness = Theme.of(context).brightness;
 
-              return AnnotatedRegion<SystemUiOverlayStyle>(
-                value: DeskconnSystemUi.overlayStyle(brightness),
-                child: child ?? const SizedBox.shrink(),
-              );
-            },
-            home: const AppBootstrap(),
-          );
-        },
+                return AnnotatedRegion<SystemUiOverlayStyle>(
+                  value: DeskconnSystemUi.overlayStyle(brightness),
+                  child: child ?? const SizedBox.shrink(),
+                );
+              },
+              home: const AppBootstrap(),
+            );
+          },
+        ),
       ),
     );
   }
