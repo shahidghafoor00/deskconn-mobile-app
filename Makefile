@@ -14,10 +14,6 @@ test:
 check-format:
 	dart format --output=none --set-exit-if-changed --line-length 120 lib test
 
-# Golden screenshots are rendered on Linux, as CI checks them; needs Docker running.
-goldens:
-	tool/update_goldens.sh
-
 format:
 	dart format --line-length 120 lib test
 
