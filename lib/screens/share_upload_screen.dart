@@ -10,6 +10,7 @@ import 'package:deskconn_mobile_app/core/share/share_service.dart';
 import 'package:deskconn_mobile_app/core/wamp/desktop_connection_manager.dart';
 import 'package:deskconn_mobile_app/providers/session_provider.dart';
 import 'package:deskconn_mobile_app/theme/type_scale.dart';
+import 'package:deskconn_mobile_app/widgets/app_card.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -292,8 +293,7 @@ class _ShareUploadScreenState extends State<ShareUploadScreen> {
         final name = desktop['name']?.toString() ?? 'Unnamed Desktop';
         final authId = desktop['authid']?.toString() ?? '';
         final shortId = authId.length > 4 ? authId.substring(authId.length - 4) : authId;
-        return Card(
-          elevation: 0,
+        return AppCard(
           margin: const EdgeInsets.only(bottom: 12),
           child: ListTile(
             leading: const Icon(Icons.desktop_windows_outlined),

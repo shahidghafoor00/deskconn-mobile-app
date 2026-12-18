@@ -3,6 +3,8 @@ import 'package:deskconn_mobile_app/providers/session_provider.dart';
 import 'package:deskconn_mobile_app/providers/theme_provider.dart';
 import 'package:deskconn_mobile_app/screens/account_screen.dart';
 import 'package:deskconn_mobile_app/screens/sign_in_screen.dart';
+import 'package:deskconn_mobile_app/theme/spacing.dart';
+import 'package:deskconn_mobile_app/widgets/app_card.dart';
 import 'package:deskconn_mobile_app/widgets/app_shell.dart';
 import 'package:deskconn_mobile_app/widgets/settings_tile.dart';
 import 'package:flutter/material.dart';
@@ -113,44 +115,54 @@ class _SettingsScreenState extends State<SettingsScreen> {
       title: 'Settings',
       currentSection: AppShellSection.settings,
       body: ListView(
+        padding: const EdgeInsets.all(DeskconnSpacing.md),
         children: [
-          SettingsTile(
-            icon: Icons.person_outline,
-            title: 'Account',
-            trailing: const Icon(Icons.chevron_right, size: 20),
-            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AccountScreen())),
-          ),
-          const Divider(),
-          if (isDesktopLayout(context)) ...[
-            SwitchListTile(
-              secondary: const Icon(Icons.dock_outlined),
-              title: const Text('Auto-hide dock'),
-              subtitle: const Text('Hide the dock until you move the pointer to the bottom edge'),
-              value: _dockAutoHide,
-              onChanged: _setDockAutoHide,
-            ),
-            const Divider(),
-          ],
-          SettingsTile(
-            icon: Icons.brightness_6_outlined,
-            title: 'Theme',
-            trailing: Row(
-              mainAxisSize: MainAxisSize.min,
+          AppCard(
+            child: Column(
               children: [
-                Text(
-                  _themeLabel(theme.mode),
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6),
-                  ),
+                SettingsTile(
+                  icon: Icons.person_outline,
+                  title: 'Account',
+                  trailing: const Icon(Icons.chevron_right, size: 20),
+                  onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AccountScreen())),
                 ),
-                const SizedBox(width: 4),
-                const Icon(Icons.chevron_right, size: 20),
+                if (isDesktopLayout(context)) ...[
+                  const AppCardDivider(),
+                  SwitchListTile(
+                    secondary: const Icon(Icons.dock_outlined),
+                    title: const Text('Auto-hide dock'),
+                    subtitle: const Text('Hide the dock until you move the pointer to the bottom edge'),
+                    value: _dockAutoHide,
+                    onChanged: _setDockAutoHide,
+                  ),
+                ],
+                const AppCardDivider(),
+                SettingsTile(
+                  icon: Icons.brightness_6_outlined,
+                  title: 'Theme',
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        _themeLabel(theme.mode),
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6),
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      const Icon(Icons.chevron_right, size: 20),
+                    ],
+                  ),
+                  onTap: () => _chooseTheme(context),
+                ),
               ],
             ),
-            onTap: () => _chooseTheme(context),
           ),
-          const Divider(),
-          SettingsTile(icon: Icons.logout, title: 'Logout', destructive: true, onTap: () => _logout(context)),
+          const SizedBox(height: DeskconnSpacing.lg),
+          // On its own, away from the other settings, so it is not tapped by accident.
+          AppCard(
+            child: SettingsTile(icon: Icons.logout, title: 'Logout', destructive: true, onTap: () => _logout(context)),
+          ),
         ],
       ),
     );

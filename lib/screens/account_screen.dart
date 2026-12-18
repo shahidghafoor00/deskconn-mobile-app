@@ -1,7 +1,6 @@
 import 'package:deskconn_mobile_app/core/constants.dart';
 import 'package:deskconn_mobile_app/core/errors/deskconn_error_mapper.dart';
 import 'package:deskconn_mobile_app/core/errors/deskconn_error_messages.dart';
-import 'package:deskconn_mobile_app/core/wamp/ui.dart';
 import 'package:deskconn_mobile_app/providers/session_provider.dart';
 import 'package:deskconn_mobile_app/screens/account_information_screen.dart';
 import 'package:deskconn_mobile_app/screens/change_password_screen.dart';
@@ -94,7 +93,7 @@ class _AccountScreenState extends State<AccountScreen> {
               child: Column(
                 children: [
                   _InfoTile(label: 'Machine', value: standalone.address),
-                  const Divider(height: 1),
+                  const AppCardDivider(afterIcon: false),
                   _InfoTile(label: 'Username', value: standalone.authId),
                 ],
               ),
@@ -121,7 +120,7 @@ class _AccountScreenState extends State<AccountScreen> {
       body: _AccountList(
         children: [
           const SectionHeader(title: 'ACCOUNT'),
-          _TileCard(
+          AppCard(
             child: Column(
               children: [
                 ListTile(
@@ -132,7 +131,7 @@ class _AccountScreenState extends State<AccountScreen> {
                   onTap: () =>
                       Navigator.push(context, MaterialPageRoute(builder: (_) => const AccountInformationScreen())),
                 ),
-                const Divider(height: 1),
+                const AppCardDivider(),
                 ListTile(
                   leading: const Icon(Icons.lock_outline),
                   title: const Text('Password'),
@@ -145,7 +144,7 @@ class _AccountScreenState extends State<AccountScreen> {
           ),
           const SizedBox(height: DeskconnSpacing.lg),
           const SectionHeader(title: 'DANGER ZONE'),
-          _TileCard(
+          AppCard(
             child: ListTile(
               leading: Icon(Icons.delete_outline, color: scheme.error),
               title: Text('Delete account', style: TextStyle(color: scheme.error)),
@@ -187,22 +186,5 @@ class _InfoTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListTile(title: Text(label), subtitle: SelectableText(value));
-  }
-}
-
-/// An [AppCard] whose list tiles show their ink inside its rounded corners.
-class _TileCard extends StatelessWidget {
-  final Widget child;
-
-  const _TileCard({required this.child});
-
-  @override
-  Widget build(BuildContext context) {
-    return AppCard(
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(DeskconnUI.cardRadius),
-        child: Material(type: MaterialType.transparency, child: child),
-      ),
-    );
   }
 }
