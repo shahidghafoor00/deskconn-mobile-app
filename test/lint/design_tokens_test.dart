@@ -50,6 +50,12 @@ void main() {
     expect(offenders, isEmpty, reason: offenders.join('\n'));
   });
 
+  test('cards are AppCard, the one card of the app', () {
+    final materialCard = RegExp(r'(?<![A-Za-z0-9_])Card\(');
+    final offenders = violations(colorTargets, materialCard.hasMatch, {'lib/widgets/app_card.dart'});
+    expect(offenders, isEmpty, reason: offenders.join('\n'));
+  });
+
   test('widgets use the type scale instead of raw font sizes', () {
     final offenders = violations(fontSizeTargets, rawFontSize.hasMatch, fontSizeAllowlist);
     expect(offenders, isEmpty, reason: offenders.join('\n'));

@@ -5,6 +5,7 @@ import 'package:deskconn_mobile_app/widgets/app_error_view.dart';
 import 'package:deskconn_mobile_app/widgets/app_loading.dart';
 import 'package:deskconn_mobile_app/widgets/email_check.dart';
 import 'package:deskconn_mobile_app/widgets/validators.dart';
+import 'package:deskconn_mobile_app/widgets/app_card.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -332,7 +333,7 @@ class _InvitationsTab extends StatelessWidget {
                   await reload();
                 }
 
-                return Card(
+                return AppCard(
                   margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(16, 12, 8, 8),

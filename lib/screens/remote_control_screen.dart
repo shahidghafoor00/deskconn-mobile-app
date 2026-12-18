@@ -12,6 +12,7 @@ import 'package:deskconn_mobile_app/theme/overlay.dart';
 import 'package:deskconn_mobile_app/theme/type_scale.dart';
 import 'package:flutter/material.dart';
 import 'package:deskconn_mobile_app/core/wamp/core_client.dart';
+import 'package:deskconn_mobile_app/widgets/app_card.dart';
 
 const _procLock = DeskconnProcedures.deskconndScreenLock;
 const _procBrightnessGet = DeskconnProcedures.deskconndScreenBrightnessGet;
@@ -522,20 +523,18 @@ class _IconTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            loading
-                ? const SizedBox(width: 28, height: 28, child: CircularProgressIndicator(strokeWidth: 2))
-                : Icon(icon, size: 28, color: Theme.of(context).colorScheme.primary),
-            const SizedBox(height: 6),
-            Text(label, style: DeskconnText.micro, overflow: TextOverflow.ellipsis),
-          ],
-        ),
+    return AppCard(
+      margin: const EdgeInsets.all(4),
+      onTap: onTap,
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          loading
+              ? const SizedBox(width: 28, height: 28, child: CircularProgressIndicator(strokeWidth: 2))
+              : Icon(icon, size: 28, color: Theme.of(context).colorScheme.primary),
+          const SizedBox(height: 6),
+          Text(label, style: DeskconnText.micro, overflow: TextOverflow.ellipsis),
+        ],
       ),
     );
   }
@@ -553,7 +552,8 @@ class _MediaCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = player;
 
-    return Card(
+    return AppCard(
+      margin: const EdgeInsets.all(4),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
         child: p == null

@@ -5,13 +5,14 @@ import 'package:deskconn_mobile_app/providers/theme_provider.dart';
 import 'package:deskconn_mobile_app/screens/desktop_list_screen.dart';
 import 'package:deskconn_mobile_app/screens/settings_screen.dart';
 import 'package:deskconn_mobile_app/theme/app_theme.dart';
+import 'package:deskconn_mobile_app/theme/colors.dart';
 import 'package:deskconn_mobile_app/widgets/desktop_nav_bar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-Future<void> pumpHome(WidgetTester tester, {List<Map<String, dynamic>> desktops = const []}) async {
+Future<void> pumpHome(WidgetTester tester, {List<Map<String, dynamic>> desktops = const [], ThemeData? theme}) async {
   SharedPreferences.setMockInitialValues({});
   final session = SessionProvider()..desktops = List.of(desktops);
   await tester.pumpWidget(
@@ -20,7 +21,7 @@ Future<void> pumpHome(WidgetTester tester, {List<Map<String, dynamic>> desktops 
         ChangeNotifierProvider<SessionProvider>.value(value: session),
         ChangeNotifierProvider(create: (_) => ThemeProvider()),
       ],
-      child: MaterialApp(theme: DeskconnTheme.light(), home: const DesktopListScreen()),
+      child: MaterialApp(theme: theme ?? DeskconnTheme.light(), home: const DesktopListScreen()),
     ),
   );
   await tester.pump();
@@ -56,14 +57,51 @@ void main() {
     }
   });
 
-  testWidgets('the Settings tab opens Settings, which holds Account and Logout', (tester) async {
+  testWidgets('the Settings tab opens Settings inside the tabs, keeping the bar', (tester) async {
     await pumpHome(tester);
+    expect(find.byType(SettingsScreen), findsNothing);
 
     await tester.tap(find.descendant(of: find.byType(DesktopNavBar), matching: find.text('Settings')));
     await tester.pumpAndSettle();
 
     expect(find.byType(SettingsScreen), findsOneWidget);
+    final bar = tester.widget<DesktopNavBar>(find.byType(DesktopNavBar));
+    expect(bar.settingsSelected, isTrue);
+    expect(bar.machinesSelected, isFalse);
   });
+
+  testWidgets('back from Settings returns to the machines', (tester) async {
+    await pumpHome(tester);
+    await tester.tap(find.descendant(of: find.byType(DesktopNavBar), matching: find.text('Settings')));
+    await tester.pumpAndSettle();
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+
+    expect(find.byType(SettingsScreen), findsNothing);
+    expect(tester.widget<DesktopNavBar>(find.byType(DesktopNavBar)).machinesSelected, isTrue);
+  });
+
+  for (final theme in [DeskconnTheme.light(), DeskconnTheme.dark()]) {
+    testWidgets('the bar looks the same on every tab, ${theme.brightness.name}', (tester) async {
+      Color barColor() =>
+          (tester
+                      .widget<DecoratedBox>(
+                        find.descendant(of: find.byType(DesktopNavBar), matching: find.byType(DecoratedBox)).first,
+                      )
+                      .decoration
+                  as BoxDecoration)
+              .color!;
+
+      await pumpHome(tester, theme: theme);
+      final onMachines = barColor();
+      await tester.tap(find.descendant(of: find.byType(DesktopNavBar), matching: find.text('Settings')));
+      await tester.pumpAndSettle();
+
+      expect(barColor(), onMachines);
+      expect(onMachines, DeskconnPalette.of(tester.element(find.byType(DesktopNavBar))).surface);
+    });
+  }
 
   testWidgets('the Apps tab asks for a machine first, since none is open', (tester) async {
     await pumpHome(tester);
